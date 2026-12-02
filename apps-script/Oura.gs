@@ -57,8 +57,8 @@ function ouraConnect() {
   p.setProperties({ OURA_STATE: state, OURA_STATE_TS: String(Date.now()) });
   const url = OURA.AUTH + '?' + [
     'response_type=code',
-    'client_id=' + encodeURIComponent(p.getProperty('OURA_CLIENT_ID')),
-    'redirect_uri=' + encodeURIComponent(p.getProperty('OURA_REDIRECT_URI')),
+    'client_id=' + encodeURIComponent(p.getProperty('OURA_CLIENT_ID').trim()),
+    'redirect_uri=' + encodeURIComponent(p.getProperty('OURA_REDIRECT_URI').trim()),
     'scope=' + encodeURIComponent(OURA.SCOPES),
     'state=' + state,
   ].join('&');
@@ -92,7 +92,7 @@ function ouraExchange_(code, state) {
   ouraTokenRequest_({
     grant_type: 'authorization_code',
     code: code,
-    redirect_uri: p.getProperty('OURA_REDIRECT_URI'),
+    redirect_uri: p.getProperty('OURA_REDIRECT_URI').trim(),
   });
   return { ok: true, rows: ouraSync() };
 }
@@ -103,9 +103,19 @@ function ouraProps_() { return PropertiesService.getScriptProperties(); }
 
 function ouraTokenRequest_(payload) {
   const p = ouraProps_();
-  payload.client_id = p.getProperty('OURA_CLIENT_ID');
-  payload.client_secret = p.getProperty('OURA_CLIENT_SECRET');
-  const r = UrlFetchApp.fetch(OURA.TOKEN, { method: 'post', payload: payload, muteHttpExceptions: true });
+  const id = String(p.getProperty('OURA_CLIENT_ID') || '').trim();
+  const secret = String(p.getProperty('OURA_CLIENT_SECRET') || '').trim();
+  // Try client credentials in the body first, then HTTP Basic (both are valid OAuth2 client auth).
+  let r = UrlFetchApp.fetch(OURA.TOKEN, {
+    method: 'post', muteHttpExceptions: true,
+    payload: Object.assign({}, payload, { client_id: id, client_secret: secret }),
+  });
+  if (r.getResponseCode() === 401) {
+    r = UrlFetchApp.fetch(OURA.TOKEN, {
+      method: 'post', muteHttpExceptions: true, payload: payload,
+      headers: { Authorization: 'Basic ' + Utilities.base64Encode(id + ':' + secret) },
+    });
+  }
   const body = r.getContentText() || '{}';
   let j = {};
   try { j = JSON.parse(body); } catch (e) {}
