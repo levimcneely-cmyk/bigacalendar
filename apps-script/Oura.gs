@@ -1,0 +1,248 @@
+/**
+ * Oura → "Oura" tab sync for the Annual Outlook (bigacalendar) Apps Script project.
+ *
+ * One-time setup (Apps Script editor):
+ *   1. Project Settings → Script Properties → add:
+ *        OURA_CLIENT_ID      (from developer.ouraring.com)
+ *        OURA_CLIENT_SECRET  (from developer.ouraring.com — never commit this)
+ *        OURA_REDIRECT_URI   https://levimcneely.com/bigacalendar/oura-callback.html
+ *   2. In your existing doGet(e), add as the FIRST line:
+ *        const oura = ouraRoute_(e); if (oura) return oura;
+ *   3. Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy
+ *      (keeps the same /exec URL the site already uses).
+ *   4. Run ouraSetup() once (creates the tabs and the hourly trigger; approve permissions).
+ *   5. Run ouraConnect(), open the URL it logs, approve in Oura. The callback page finishes the job.
+ *
+ * Oura is the source of truth for sleep, HRV, resting HR, readiness, and temperature.
+ */
+
+const OURA = {
+  AUTH: 'https://cloud.ouraring.com/oauth/authorize',
+  TOKEN: 'https://api.ouraring.com/oauth/token',
+  API: 'https://api.ouraring.com/v2/usercollection/',
+  SCOPES: 'daily heartrate personal workout',
+  TAB: 'Oura',
+  LOG_TAB: 'Coach Log',
+  SHEET_ID: '1U7KVXS00x7YCWm74F-rhPPK2TOp_QSRHgOSJBtzHu-8', // Big A$$ Calendar Info (Responses)
+  DAYS_BACK: 7,
+  TZ: 'America/Indiana/Indianapolis',
+};
+
+const OURA_HEADERS = [
+  'Date', 'Readiness', 'Sleep Score', 'Sleep (h)', 'Efficiency %', 'Avg HRV (ms)',
+  'Lowest HR', 'Avg Sleep HR', 'Temp Dev (°C)', 'HRV Balance', 'Recovery Index',
+  'Activity Score', 'Steps', 'Stress', 'Resilience', 'Bedtime', 'Wake', 'Updated',
+];
+const LOG_HEADERS = ['Run At', 'Date Affected', 'Action', 'Workout', 'Reason'];
+
+/* ---------------- setup ---------------- */
+
+function ouraSetup() {
+  const ss = ouraSS_();
+  ouraTab_(ss, OURA.TAB, OURA_HEADERS);
+  ouraTab_(ss, OURA.LOG_TAB, LOG_HEADERS);
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'ouraSync')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('ouraSync').timeBased().everyHours(1).create();
+  Logger.log('Oura tabs ready and hourly sync trigger installed.');
+}
+
+function ouraConnect() {
+  const p = ouraProps_();
+  ['OURA_CLIENT_ID', 'OURA_CLIENT_SECRET', 'OURA_REDIRECT_URI'].forEach(k => {
+    if (!p.getProperty(k)) throw new Error('Missing Script Property ' + k);
+  });
+  const state = Utilities.getUuid();
+  p.setProperties({ OURA_STATE: state, OURA_STATE_TS: String(Date.now()) });
+  const url = OURA.AUTH + '?' + [
+    'response_type=code',
+    'client_id=' + encodeURIComponent(p.getProperty('OURA_CLIENT_ID')),
+    'redirect_uri=' + encodeURIComponent(p.getProperty('OURA_REDIRECT_URI')),
+    'scope=' + encodeURIComponent(OURA.SCOPES),
+    'state=' + state,
+  ].join('&');
+  Logger.log('Open this within 15 minutes:\n' + url);
+  return url;
+}
+
+/* ---------------- web route (called from doGet) ---------------- */
+
+function ouraRoute_(e) {
+  const prm = (e && e.parameter) || {};
+  if (prm.action !== 'ouraCallback') return null;
+  let out;
+  try {
+    out = ouraExchange_(prm.code, prm.state);
+  } catch (err) {
+    out = { ok: false, error: String((err && err.message) || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function ouraExchange_(code, state) {
+  const p = ouraProps_();
+  const expected = p.getProperty('OURA_STATE');
+  const age = Date.now() - Number(p.getProperty('OURA_STATE_TS') || 0);
+  if (!code || !state || !expected || state !== expected || age > 15 * 60 * 1000) {
+    throw new Error('That sign-in link expired or didn’t match. Run ouraConnect() again.');
+  }
+  p.deleteProperty('OURA_STATE');
+  p.deleteProperty('OURA_STATE_TS');
+  ouraTokenRequest_({
+    grant_type: 'authorization_code',
+    code: code,
+    redirect_uri: p.getProperty('OURA_REDIRECT_URI'),
+  });
+  return { ok: true, rows: ouraSync() };
+}
+
+/* ---------------- tokens ---------------- */
+
+function ouraProps_() { return PropertiesService.getScriptProperties(); }
+
+function ouraTokenRequest_(payload) {
+  const p = ouraProps_();
+  payload.client_id = p.getProperty('OURA_CLIENT_ID');
+  payload.client_secret = p.getProperty('OURA_CLIENT_SECRET');
+  const r = UrlFetchApp.fetch(OURA.TOKEN, { method: 'post', payload: payload, muteHttpExceptions: true });
+  const body = r.getContentText() || '{}';
+  let j = {};
+  try { j = JSON.parse(body); } catch (e) {}
+  if (r.getResponseCode() !== 200 || !j.access_token) {
+    throw new Error('Oura token error ' + r.getResponseCode() + ': ' + body.slice(0, 200));
+  }
+  // Oura refresh tokens are single-use: always store the new one.
+  p.setProperties({
+    OURA_ACCESS_TOKEN: j.access_token,
+    OURA_REFRESH_TOKEN: j.refresh_token || p.getProperty('OURA_REFRESH_TOKEN') || '',
+    OURA_EXPIRES: String(Date.now() + (Number(j.expires_in) || 3600) * 1000 - 5 * 60 * 1000),
+  });
+  return j.access_token;
+}
+
+function ouraAccessToken_() {
+  const p = ouraProps_();
+  const tok = p.getProperty('OURA_ACCESS_TOKEN');
+  if (tok && Date.now() < Number(p.getProperty('OURA_EXPIRES') || 0)) return tok;
+  const rt = p.getProperty('OURA_REFRESH_TOKEN');
+  if (!rt) throw new Error('Oura isn’t connected yet. Run ouraConnect().');
+  return ouraTokenRequest_({ grant_type: 'refresh_token', refresh_token: rt });
+}
+
+/* ---------------- API ---------------- */
+
+function ouraGet_(path, params, optional) {
+  const tok = ouraAccessToken_();
+  let out = [], next = null;
+  do {
+    const q = Object.assign({}, params, next ? { next_token: next } : {});
+    const qs = Object.keys(q).map(k => k + '=' + encodeURIComponent(q[k])).join('&');
+    const r = UrlFetchApp.fetch(OURA.API + path + '?' + qs, {
+      headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true,
+    });
+    const code = r.getResponseCode();
+    if (code !== 200) {
+      if (optional) return [];
+      throw new Error('Oura ' + path + ' ' + code + ': ' + r.getContentText().slice(0, 200));
+    }
+    const j = JSON.parse(r.getContentText());
+    out = out.concat(j.data || []);
+    next = j.next_token;
+  } while (next);
+  return out;
+}
+
+/* ---------------- sync ---------------- */
+
+function ouraSync() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return 0;
+  try {
+    const fmt = d => Utilities.formatDate(d, OURA.TZ, 'yyyy-MM-dd');
+    const now = new Date();
+    const start = fmt(new Date(now.getTime() - OURA.DAYS_BACK * 864e5));
+    const end = fmt(new Date(now.getTime() + 864e5)); // end_date is exclusive on some routes
+    const range = { start_date: start, end_date: end };
+
+    const byDay = {};
+    const row = d => byDay[d] || (byDay[d] = {});
+
+    ouraGet_('daily_readiness', range).forEach(x => {
+      const o = row(x.day), c = x.contributors || {};
+      o.readiness = x.score;
+      o.temp = x.temperature_deviation;
+      o.hrvBalance = c.hrv_balance;
+      o.recoveryIndex = c.recovery_index;
+    });
+    ouraGet_('daily_sleep', range).forEach(x => { row(x.day).sleepScore = x.score; });
+
+    // Main sleep = longest long_sleep period that day.
+    ouraGet_('sleep', range).forEach(x => {
+      if (x.type && x.type !== 'long_sleep' && x.type !== 'sleep') return;
+      const o = row(x.day);
+      if (o._dur && o._dur >= (x.total_sleep_duration || 0)) return;
+      o._dur = x.total_sleep_duration || 0;
+      o.sleepH = x.total_sleep_duration != null ? Math.round(x.total_sleep_duration / 36) / 100 : '';
+      o.eff = x.efficiency;
+      o.hrv = x.average_hrv;
+      o.lowHR = x.lowest_heart_rate;
+      o.avgHR = x.average_heart_rate != null ? Math.round(x.average_heart_rate * 10) / 10 : '';
+      o.bed = x.bedtime_start ? Utilities.formatDate(new Date(x.bedtime_start), OURA.TZ, 'h:mm a') : '';
+      o.wake = x.bedtime_end ? Utilities.formatDate(new Date(x.bedtime_end), OURA.TZ, 'h:mm a') : '';
+    });
+    ouraGet_('daily_activity', range).forEach(x => {
+      const o = row(x.day);
+      o.activity = x.score;
+      o.steps = x.steps;
+    });
+    ouraGet_('daily_stress', range, true).forEach(x => { row(x.day).stress = x.day_summary; });
+    ouraGet_('daily_resilience', range, true).forEach(x => { row(x.day).resilience = x.level; });
+
+    const stamp = Utilities.formatDate(now, OURA.TZ, 'yyyy-MM-dd HH:mm');
+    const v = x => (x === undefined || x === null ? '' : x);
+    const rows = Object.keys(byDay).sort().map(d => {
+      const o = byDay[d];
+      return [d, v(o.readiness), v(o.sleepScore), v(o.sleepH), v(o.eff), v(o.hrv), v(o.lowHR),
+        v(o.avgHR), v(o.temp), v(o.hrvBalance), v(o.recoveryIndex), v(o.activity), v(o.steps),
+        v(o.stress), v(o.resilience), v(o.bed), v(o.wake), stamp];
+    });
+    ouraUpsert_(rows);
+    return rows.length;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------------- sheet helpers ---------------- */
+
+function ouraSS_() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(OURA.SHEET_ID);
+}
+
+function ouraTab_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@'); // keep dates as plain yyyy-mm-dd text
+  }
+  return sh;
+}
+
+function ouraUpsert_(rows) {
+  if (!rows.length) return;
+  const sh = ouraTab_(ouraSS_(), OURA.TAB, OURA_HEADERS);
+  const last = sh.getLastRow();
+  const existing = last > 1 ? sh.getRange(2, 1, last - 1, 1).getDisplayValues().map(r => r[0]) : [];
+  const idx = {};
+  existing.forEach((d, i) => { idx[d] = i + 2; });
+  const append = [];
+  rows.forEach(r => {
+    if (idx[r[0]]) sh.getRange(idx[r[0]], 1, 1, r.length).setValues([r]);
+    else append.push(r);
+  });
+  if (append.length) sh.getRange(sh.getLastRow() + 1, 1, append.length, append[0].length).setValues(append);
+  if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, OURA_HEADERS.length).sort({ column: 1, ascending: false });
+}
