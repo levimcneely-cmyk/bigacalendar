@@ -34,6 +34,8 @@ const OURA_HEADERS = [
   'Activity Score', 'Steps', 'Stress', 'Resilience', 'Bedtime', 'Wake', 'Updated',
 ];
 const LOG_HEADERS = ['Run At', 'Date Affected', 'Action', 'Workout', 'Reason'];
+const COACH_TAB = 'Coach';
+const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason', 'Strength', 'Next 7 Days', 'Heads Up'];
 
 /* ---------------- setup ---------------- */
 
@@ -41,6 +43,7 @@ function ouraSetup() {
   const ss = ouraSS_();
   ouraTab_(ss, OURA.TAB, OURA_HEADERS);
   ouraTab_(ss, OURA.LOG_TAB, LOG_HEADERS);
+  coachTab_(ss);
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'ouraSync')
     .forEach(t => ScriptApp.deleteTrigger(t));
@@ -70,6 +73,18 @@ function ouraConnect() {
 
 function ouraRoute_(e) {
   const prm = (e && e.parameter) || {};
+  // Site load with &coach=1: run the normal doGet (passcode check included), then attach coach data.
+  if (prm.coach === '1' && !prm.action) {
+    const inner = Object.assign({}, prm);
+    delete inner.coach;
+    const res = doGet({ parameter: inner, parameters: {}, queryString: '' });
+    let j;
+    try { j = JSON.parse(res.getContent()); } catch (x) { return res; }
+    if (j && j.ok) {
+      try { j.coach = coachData_(); } catch (x) { j.coach = { error: String(x.message || x) }; }
+    }
+    return ContentService.createTextOutput(JSON.stringify(j)).setMimeType(ContentService.MimeType.JSON);
+  }
   if (prm.action !== 'ouraCallback') return null;
   let out;
   try {
@@ -222,6 +237,40 @@ function ouraSync() {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------------- coach data for the site ---------------- */
+
+function coachData_() {
+  const ss = ouraSS_();
+  const rowsAsObjects = (sh, headers, n, fromBottom) => {
+    if (!sh || sh.getLastRow() < 2) return [];
+    const last = sh.getLastRow(), count = Math.min(n, last - 1);
+    const start = fromBottom ? last - count + 1 : 2;
+    return sh.getRange(start, 1, count, headers.length).getDisplayValues()
+      .filter(r => r[0] !== '')
+      .map(r => headers.reduce((o, h, i) => (o[h] = r[i], o), {}));
+  };
+  const oura = rowsAsObjects(ss.getSheetByName(OURA.TAB), OURA_HEADERS, 14, false); // newest first
+  const log = rowsAsObjects(ss.getSheetByName(OURA.LOG_TAB), LOG_HEADERS, 8, true).reverse(); // newest first
+  const today = {};
+  const c = ss.getSheetByName(COACH_TAB);
+  if (c && c.getLastRow() > 1) {
+    c.getRange(2, 1, c.getLastRow() - 1, 2).getDisplayValues().forEach(r => { if (r[0]) today[r[0]] = r[1]; });
+  }
+  return { oura: oura, log: log, today: today };
+}
+
+function coachTab_(ss) {
+  let sh = ss.getSheetByName(COACH_TAB);
+  if (!sh) sh = ss.insertSheet(COACH_TAB);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, COACH_FIELDS.length + 1, 2)
+      .setValues([['Field', 'Value']].concat(COACH_FIELDS.map(f => [f, ''])));
+    sh.getRange(1, 1, 1, 2).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
 }
 
 /* ---------------- sheet helpers ---------------- */

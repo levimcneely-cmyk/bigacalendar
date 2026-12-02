@@ -137,6 +137,36 @@ button{font:inherit;color:inherit}
 .f .err{color:#ff6b6b;min-height:1.2em;font-size:15px}
 .rm{margin-left:auto;align-self:flex-start;background:none;border:1px solid #555;border-radius:8px;color:var(--muted);font-size:13px;font-weight:600;padding:5px 10px;cursor:pointer}
 .rm:disabled{opacity:.5}
+/* ---------- coach panel ---------- */
+.coach{margin:28px 0 8px;text-transform:none}
+.landscape .coach{margin-left:33px;max-width:1180px}
+.coach-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
+.coach-head h2{margin:0;font-size:22px;font-weight:800}
+.pill{font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;color:#111;text-transform:uppercase;letter-spacing:.5px}
+.pill.g{background:#39d353}.pill.y{background:#FFC000}.pill.r{background:#ff5a5a}.pill.n{background:#555;color:#eee}
+.coach-upd{font-size:13px;color:var(--muted);margin-left:auto}
+.call{font-size:22px;font-weight:700;line-height:1.2;margin:0 0 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-bottom:14px}
+.tile{background:var(--cell);border-radius:10px;padding:10px 12px;min-width:0}
+.tile .k{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.tile .v{font-size:28px;font-weight:800;line-height:1.1;margin-top:2px}
+.tile .v small{font-size:15px;font-weight:600;color:var(--muted);margin-left:2px}
+.tile .s{font-size:13px;color:var(--muted);margin-top:2px}
+.up{color:#39d353}.dn{color:#ff6b6b}
+.spark{display:flex;align-items:flex-end;gap:2px;height:22px;margin-top:6px}
+.spark i{flex:1;background:#4a4a4a;border-radius:2px 2px 0 0;min-height:2px}
+.spark i:last-child{background:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
+.card{background:var(--cell);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.card .big{font-size:20px;font-weight:800;line-height:1.2}
+.card p{margin:4px 0 0;font-size:15px;line-height:1.35;color:#d8d8d8}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{display:flex;gap:10px;padding:6px 0;border-top:1px solid #383838;font-size:15px}
+.card li:first-child{border-top:0}
+.card li b{flex:0 0 88px;font-weight:700;color:var(--muted);white-space:nowrap}
+.card li.today b{color:var(--ink)}
+.card .sub{font-size:13px;color:var(--muted)}
 @media (prefers-reduced-motion: reduce){.sheet,.scrim{transition:none}}
 </style>
 </head>
@@ -212,7 +242,7 @@ async function load() {
   }
   setStatus('Syncing…');
   try {
-    const r = await fetch(API_URL + '?key=' + encodeURIComponent(key), { cache: 'no-store' });
+    const r = await fetch(API_URL + '?coach=1&key=' + encodeURIComponent(key), { cache: 'no-store' });
     const j = await r.json();
     if (!j.ok) {
       if (j.error === 'unauthorized') {
@@ -334,11 +364,11 @@ function render() {
       `<section class="sec"><div class="sec-head"><h2>Outlook</h2><div class="legend">${legendHTML('outlook')}</div></div>` +
       gridHTML('outlook', true, weeks, y, todayK) + '</section>' +
       `<section class="sec"><div class="sec-head"><h2>Activity</h2><div class="summary">${summaryHTML()}</div>${legendHTML('activity')}</div>` +
-      gridHTML('activity', true, weeks, y, todayK) + '</section>';
+      gridHTML('activity', true, weeks, y, todayK) + '</section>' + coachHTML();
   } else {
     $('legend').innerHTML = legendHTML(state.view);
     $('summary').innerHTML = state.view === 'activity' ? summaryHTML() : '';
-    wrap.innerHTML = gridHTML(state.view, false, weeks, y, todayK);
+    wrap.innerHTML = gridHTML(state.view, false, weeks, y, todayK) + (state.view === 'activity' ? coachHTML() : '');
   }
   document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px');
 
@@ -405,6 +435,77 @@ function summaryHTML() {
   });
   const n = x => Math.round(x).toLocaleString();
   return `Bike miles <b>${n(mi.Bike)}</b>&ensp;Run miles <b>${n(mi.Run)}</b>&ensp;Active days <b>${days.size}</b>`;
+}
+
+/* ---------- coach panel ---------- */
+function coachHTML() {
+  const c = state.data && state.data.coach;
+  if (!c || c.error) return '';
+  const o = c.oura || [], t = c.today || {}, log = c.log || [];
+  const num = v => (v === '' || v == null || isNaN(+v) ? null : +v);
+  const avg = (k, n = 7) => {
+    const xs = o.slice(1, 1 + n).map(r => num(r[k])).filter(x => x != null);
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  };
+  const cur = o[0] || {};
+  const todayK = (() => { const d = new Date(); return ymd(d.getFullYear(), d.getMonth(), d.getDate()); })();
+  const fresh = cur.Date === todayK;
+
+  // delta vs 7-day avg; good = 'up' | 'down' | 'zero'
+  const delta = (k, good, unit = '', dp = 0) => {
+    const v = num(cur[k]), a = avg(k);
+    if (v == null || a == null) return '';
+    const d = v - a, r = Math.abs(d) < Math.pow(10, -dp) / 2 ? 0 : d;
+    if (!r) return `<span>even with 7-day avg</span>`;
+    const better = good === 'up' ? r > 0 : good === 'down' ? r < 0 : Math.abs(v) < Math.abs(a);
+    return `<span class="${better ? 'up' : 'dn'}">${r > 0 ? '▲' : '▼'} ${Math.abs(r).toFixed(dp)}${unit}</span> vs 7-day ${a.toFixed(dp)}${unit}`;
+  };
+  const spark = k => {
+    const xs = o.slice(0, 7).map(r => num(r[k])).reverse();
+    const vals = xs.filter(x => x != null); if (vals.length < 2) return '';
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    return `<div class="spark" aria-hidden="true">${xs.map(x => `<i style="height:${x == null ? 0 : 20 + 80 * (x - lo) / span}%"></i>`).join('')}</div>`;
+  };
+  const tile = (label, v, unit, sub, sp) =>
+    `<div class="tile"><div class="k">${label}</div><div class="v">${v == null || v === '' ? '–' : esc(v)}${unit && v !== '' && v != null ? `<small>${unit}</small>` : ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}${sp || ''}</div>`;
+
+  const st = String(t.Status || '').toLowerCase();
+  const pill = st.startsWith('g') ? 'g' : st.startsWith('y') ? 'y' : st.startsWith('r') ? 'r' : 'n';
+  const temp = num(cur['Temp Dev (°C)']);
+
+  let h = `<section class="coach" aria-label="Coach">
+    <div class="coach-head"><h2>Coach</h2>${t.Status ? `<span class="pill ${pill}">${esc(t.Status)}</span>` : ''}
+      <span class="coach-upd">${t.Updated ? 'Plan updated ' + esc(t.Updated) : 'First plan lands at 6 AM'}${cur.Updated ? ' · Oura synced ' + esc(String(cur.Updated).slice(11)) : ''}</span></div>`;
+  if (t.Call) h += `<p class="call">${esc(t.Call)}</p>`;
+  if (o.length && !fresh) h += `<p class="call" style="font-size:15px;color:var(--muted)">Last night's Oura data isn't in yet. Open the Oura app to sync. Showing ${esc(cur.Date)}.</p>`;
+
+  h += '<div class="tiles">' +
+    tile('Readiness', cur.Readiness, '', delta('Readiness', 'up'), spark('Readiness')) +
+    tile('Sleep', cur['Sleep (h)'], 'h', `Score ${esc(cur['Sleep Score'] || '–')} · ${delta('Sleep (h)', 'up', 'h', 1) || ''}`, spark('Sleep (h)')) +
+    tile('HRV', cur['Avg HRV (ms)'], 'ms', delta('Avg HRV (ms)', 'up', '', 0), spark('Avg HRV (ms)')) +
+    tile('Lowest HR', cur['Lowest HR'], 'bpm', delta('Lowest HR', 'down'), spark('Lowest HR')) +
+    tile('Body temp', temp == null ? null : (temp > 0 ? '+' : '') + temp.toFixed(1), '°C', 'vs your baseline') +
+    tile('Stress', cur.Stress ? cur.Stress[0].toUpperCase() + cur.Stress.slice(1) : null, '', cur.Steps ? Number(cur.Steps).toLocaleString() + ' steps' : '') +
+    '</div>';
+
+  const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const dShort = (() => { const d = new Date(); return DOW3[d.getDay()] + ' ' + MON3[d.getMonth()] + ' ' + d.getDate(); })();
+  const next = lines(t['Next 7 Days']).map(l => {
+    const [day, ...rest] = l.split(' · ');
+    return `<li class="${day === dShort ? 'today' : ''}"><b>${esc(day)}</b><span>${esc(rest.join(' · ') || '')}</span></li>`;
+  }).join('');
+
+  h += '<div class="cards">';
+  h += `<div class="card"><h3>Today</h3>${t.Workout ? `<div class="big">${esc(t.Workout)}</div>` : '<div class="sub">Waiting on the 6 AM plan.</div>'}
+    ${t.Details ? `<p>${esc(t.Details)}</p>` : ''}${t.Reason ? `<p class="sub" style="margin-top:8px">Why: ${esc(t.Reason)}</p>` : ''}
+    ${t.Strength ? `<p style="margin-top:10px"><b>Strength:</b> ${esc(t.Strength)}</p>` : ''}</div>`;
+  if (next) h += `<div class="card"><h3>Next 7 days</h3><ul>${next}</ul></div>`;
+  h += `<div class="card"><h3>Recent changes</h3>${log.length ? '<ul>' + log.slice(0, 6).map(r =>
+      `<li><b>${esc(String(r['Date Affected'] || '').slice(5))}</b><span>${esc(r.Action)}: ${esc(r.Workout)}<br><span class="sub">${esc(r.Reason)}</span></span></li>`).join('') + '</ul>'
+    : '<div class="sub">No changes yet. When the coach moves a workout, it shows up here.</div>'}
+    ${t['Heads Up'] ? `<h3 style="margin-top:14px">Heads-up</h3><p>${esc(t['Heads Up'])}</p>` : ''}</div>`;
+  h += '</div></section>';
+  return h;
 }
 
 /* ---------- day sheet ---------- */
