@@ -24,7 +24,8 @@ const OURA = {
   TAB: 'Oura',
   LOG_TAB: 'Coach Log',
   SHEET_ID: '1U7KVXS00x7YCWm74F-rhPPK2TOp_QSRHgOSJBtzHu-8', // Big A$$ Calendar Info (Responses)
-  DAYS_BACK: 7,
+  DAYS_BACK: 3,        // hourly pulls: last few days only
+  DAYS_BACK_FULL: 14,  // pre-coach and first-connect pulls
   TZ: 'America/Indiana/Indianapolis',
 };
 
@@ -33,6 +34,9 @@ const OURA_HEADERS = [
   'Lowest HR', 'Avg Sleep HR', 'Temp Dev (°C)', 'HRV Balance', 'Recovery Index',
   'Activity Score', 'Steps', 'Stress', 'Resilience', 'Bedtime', 'Wake', 'Updated',
 ];
+const STATUS_HEADERS = ['Status', 'Green Streak']; // computed columns S:T, next to the Oura data
+const OURA_ALL = OURA_HEADERS.concat(STATUS_HEADERS);
+const COACH_CACHE_KEY = 'coach_v1';
 const LOG_HEADERS = ['Run At', 'Date Affected', 'Action', 'Workout', 'Reason'];
 const COACH_TAB = 'Coach';
 const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason', 'Strength', 'Next 7 Days', 'Heads Up', 'Weather'];
@@ -54,12 +58,17 @@ function ouraSetup() {
   const ss = ouraSS_();
   ouraTab_(ss, OURA.TAB, OURA_HEADERS);
   ouraTab_(ss, OURA.LOG_TAB, LOG_HEADERS);
+  ouraTab_(ss, WX.TAB, WX_HEADERS);
   coachTab_(ss);
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === 'ouraSync')
+    .filter(t => ['ouraSync', 'ouraSyncFull'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('ouraSync').timeBased().everyHours(1).create();
-  Logger.log('Oura tabs ready and hourly sync trigger installed.');
+  // Guaranteed fresh pull right before the 5:49 AM coach run (fires ~5:15–5:45).
+  ScriptApp.newTrigger('ouraSyncFull').timeBased().everyDays(1).atHour(5).nearMinute(30)
+    .inTimezone(OURA.TZ).create();
+  ouraSyncFull();
+  Logger.log('Tabs ready; hourly sync and 5:30 AM pre-coach sync installed.');
 }
 
 function ouraConnect() {
@@ -120,7 +129,7 @@ function ouraExchange_(code, state) {
     code: code,
     redirect_uri: p.getProperty('OURA_REDIRECT_URI').trim(),
   });
-  return { ok: true, rows: ouraSync() };
+  return { ok: true, rows: ouraSyncFull() };
 }
 
 /* ---------------- tokens ---------------- */
@@ -191,14 +200,17 @@ function ouraGet_(path, params, optional) {
 
 /* ---------------- sync ---------------- */
 
-function ouraSync() {
+function ouraSync() { return ouraSync_(OURA.DAYS_BACK); }
+function ouraSyncFull() { return ouraSync_(OURA.DAYS_BACK_FULL); }
+
+function ouraSync_(daysBack) {
   try { weatherSync(); } catch (e) { console.warn('weatherSync: ' + e); }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return 0;
   try {
     const fmt = d => Utilities.formatDate(d, OURA.TZ, 'yyyy-MM-dd');
     const now = new Date();
-    const start = fmt(new Date(now.getTime() - OURA.DAYS_BACK * 864e5));
+    const start = fmt(new Date(now.getTime() - daysBack * 864e5));
     const end = fmt(new Date(now.getTime() + 864e5)); // end_date is exclusive on some routes
     const range = { start_date: start, end_date: end };
 
@@ -245,15 +257,68 @@ function ouraSync() {
         v(o.stress), v(o.resilience), v(o.bed), v(o.wake), stamp];
     });
     ouraUpsert_(rows);
+    ouraStatus_();
+    CacheService.getScriptCache().remove(COACH_CACHE_KEY);
     return rows.length;
   } finally {
     lock.releaseLock();
   }
 }
 
+/* ---------------- daily status (Green / Yellow / Red) ---------------- */
+
+/**
+ * Applies the coach's recovery rules to every Oura row so the site, the Sheet, and the 6 AM
+ * coach all agree. Baselines are the prior 7 days (not including the day itself).
+ *   Red:    readiness < 65, HRV > 20% below avg, temp dev ≥ +0.5 °C, or a 2nd Yellow in a row
+ *   Yellow: readiness 65–74, HRV 10–20% below avg, lowest HR > avg + 3, or sleep < 6 h
+ *   Green:  everything else
+ */
+function ouraStatus_() {
+  const sh = ouraSS_().getSheetByName(OURA.TAB);
+  if (!sh || sh.getLastRow() < 2) return;
+  sh.getRange(1, OURA_HEADERS.length + 1, 1, STATUS_HEADERS.length).setValues([STATUS_HEADERS]).setFontWeight('bold');
+  const n = sh.getLastRow() - 1;
+  const rows = sh.getRange(2, 1, n, OURA_HEADERS.length).getValues(); // newest first
+  const col = h => OURA_HEADERS.indexOf(h);
+  const num = v => (v === '' || v === null || isNaN(+v) ? null : +v);
+  const R = col('Readiness'), H = col('Avg HRV (ms)'), L = col('Lowest HR'), T = col('Temp Dev (°C)'), S = col('Sleep (h)');
+  const avg = (i, c) => {
+    const xs = rows.slice(i + 1, i + 8).map(r => num(r[c])).filter(x => x !== null);
+    return xs.length >= 3 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  };
+  const out = new Array(n);
+  let prev = null, streak = 0;
+  for (let i = n - 1; i >= 0; i--) { // oldest → newest so "2 Yellows in a row" and streaks work
+    const r = rows[i], rd = num(r[R]);
+    if (rd === null) { out[i] = ['', '']; prev = null; streak = 0; continue; }
+    const hrv = num(r[H]), low = num(r[L]), tmp = num(r[T]), slp = num(r[S]);
+    const aH = avg(i, H), aL = avg(i, L);
+    const hrvDrop = hrv !== null && aH ? (aH - hrv) / aH : 0;
+    let st;
+    if (rd < 65 || hrvDrop > 0.2 || (tmp !== null && tmp >= 0.5)) st = 'Red';
+    else if (rd < 75 || hrvDrop > 0.1 || (low !== null && aL !== null && low > aL + 3) || (slp !== null && slp < 6)) st = 'Yellow';
+    else st = 'Green';
+    if (st === 'Yellow' && prev === 'Yellow') st = 'Red';
+    streak = st === 'Green' ? streak + 1 : 0;
+    out[i] = [st, streak];
+    prev = st;
+  }
+  sh.getRange(2, OURA_HEADERS.length + 1, n, STATUS_HEADERS.length).setValues(out);
+}
+
 /* ---------------- coach data for the site ---------------- */
 
 function coachData_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get(COACH_CACHE_KEY);
+  if (hit) return JSON.parse(hit);
+  const data = coachDataFresh_();
+  try { cache.put(COACH_CACHE_KEY, JSON.stringify(data), 300); } catch (e) {} // 5 min; cleared on every sync
+  return data;
+}
+
+function coachDataFresh_() {
   const ss = ouraSS_();
   const rowsAsObjects = (sh, headers, n, fromBottom) => {
     if (!sh || sh.getLastRow() < 2) return [];
@@ -263,7 +328,7 @@ function coachData_() {
       .filter(r => r[0] !== '')
       .map(r => headers.reduce((o, h, i) => (o[h] = r[i], o), {}));
   };
-  const oura = rowsAsObjects(ss.getSheetByName(OURA.TAB), OURA_HEADERS, 14, false); // newest first
+  const oura = rowsAsObjects(ss.getSheetByName(OURA.TAB), OURA_ALL, 14, false); // newest first
   const weather = rowsAsObjects(ss.getSheetByName(WX.TAB), WX_HEADERS, 14, false); // soonest first
   const log = rowsAsObjects(ss.getSheetByName(OURA.LOG_TAB), LOG_HEADERS, 8, true).reverse(); // newest first
   const today = {};
@@ -380,5 +445,5 @@ function ouraUpsert_(rows) {
     else append.push(r);
   });
   if (append.length) sh.getRange(sh.getLastRow() + 1, 1, append.length, append[0].length).setValues(append);
-  if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, OURA_HEADERS.length).sort({ column: 1, ascending: false });
+  if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(sh.getLastColumn(), OURA_ALL.length)).sort({ column: 1, ascending: false });
 }

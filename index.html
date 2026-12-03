@@ -477,12 +477,15 @@ function coachHTML() {
   const tile = (label, v, unit, sub, sp) =>
     `<div class="tile"><div class="k">${label}</div><div class="v">${v == null || v === '' ? '–' : esc(v)}${unit && v !== '' && v != null ? `<small>${unit}</small>` : ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}${sp || ''}</div>`;
 
-  const st = String(t.Status || '').toLowerCase();
+  const coachToday = String(t.Updated || '').startsWith(todayK);
+  const statusLabel = coachToday && t.Status ? t.Status : (fresh && cur.Status) || t.Status || '';
+  const st = String(statusLabel).toLowerCase();
+  const streak = fresh ? +cur['Green Streak'] || 0 : 0;
   const pill = st.startsWith('g') ? 'g' : st.startsWith('y') ? 'y' : st.startsWith('r') ? 'r' : 'n';
   const temp = num(cur['Temp Dev (°C)']);
 
   let h = `<section class="coach" aria-label="Coach">
-    <div class="coach-head"><h2>Coach</h2>${t.Status ? `<span class="pill ${pill}">${esc(t.Status)}</span>` : ''}
+    <div class="coach-head"><h2>Coach</h2>${statusLabel ? `<span class="pill ${pill}">${esc(statusLabel)}</span>` : ''}${streak >= 2 ? `<span class="sub">Green streak: ${streak} days${streak >= 3 ? ' · plan can flex earlier' : ''}</span>` : ''}
       <span class="coach-upd">${t.Updated ? 'Plan updated ' + esc(t.Updated) : 'First plan lands at 6 AM'}${cur.Updated ? ' · Oura synced ' + esc(String(cur.Updated).slice(11)) : ''}</span></div>`;
   if (t.Call) h += `<p class="call">${esc(t.Call)}</p>`;
   if (o.length && !fresh) h += `<p class="call" style="font-size:15px;color:var(--muted)">Last night's Oura data isn't in yet. Open the Oura app to sync. Showing ${esc(cur.Date)}.</p>`;
