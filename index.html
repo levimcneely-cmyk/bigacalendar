@@ -518,6 +518,7 @@ function coachHTML() {
       <div class="wx"><div class="t">${esc(w['Temp °F'])}<small>°F</small></div>
       <div>${esc(w.Conditions)} · feels ${esc(w['Feels °F'])}°${+w['Precip %'] >= 30 ? ` · <b>${esc(w['Precip %'])}% precip</b>` : ''}</div>
       <div>Wind ${esc(w['Wind mph'])} mph from ${esc(w['Wind From'])}${+w['Gust mph'] > +w['Wind mph'] + 5 ? `, gusts ${esc(w['Gust mph'])}` : ''}</div></div>
+      ${w.Sunset ? `<div class="sub" style="margin-top:4px">${w.Dark === 'Yes' ? '🌙 Dark for this window · ' : ''}Sunrise ${esc(w.Sunrise)} · Sunset ${esc(w.Sunset)}</div>` : ''}
       <div class="verdict">${tag('Run', w.Run)}${tag('Ride', w.Ride)}</div></div>`;
     const todays = wx.filter(w => w.Date === todayK);
     const later = wx.filter(w => w.Date > todayK && /^Midday/.test(w.Window)).slice(0, 5);

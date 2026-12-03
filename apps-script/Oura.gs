@@ -41,12 +41,12 @@ const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason
 const WX = {
   TAB: 'Weather',
   LAT: 39.6137, LON: -86.1067, PLACE: 'Greenwood',
-  WINDOWS: [{ name: 'Midday 11–1', hours: [11, 12, 13] }, { name: 'Evening 7 PM', hours: [19] }],
+  WINDOWS: [{ name: 'Midday 11–1', hours: [11, 12, 13], end: 14 }, { name: 'Evening 7 PM', hours: [19], end: 20 }],
   RUN_INSIDE_BELOW: 20, RUN_OUTSIDE_ABOVE: 55,   // °F; in between = either
   RIDE_OUTSIDE_FROM: 50, RIDE_MAX_WIND: 10,       // °F, mph
   WET_PRECIP_PCT: 50,                             // ≥ this chance of precip in the window = inside for both
 };
-const WX_HEADERS = ['Date', 'Window', 'Temp °F', 'Feels °F', 'Wind mph', 'Gust mph', 'Wind From', 'Precip %', 'Conditions', 'Run', 'Ride', 'Updated'];
+const WX_HEADERS = ['Date', 'Window', 'Temp °F', 'Feels °F', 'Wind mph', 'Gust mph', 'Wind From', 'Precip %', 'Conditions', 'Run', 'Ride', 'Sunrise', 'Sunset', 'Dark', 'Updated'];
 
 /* ---------------- setup ---------------- */
 
@@ -291,10 +291,15 @@ function coachTab_(ss) {
 function weatherSync() {
   const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + WX.LAT + '&longitude=' + WX.LON +
     '&hourly=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,weather_code' +
-    '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=' + encodeURIComponent(OURA.TZ) + '&forecast_days=7';
+    '&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=' + encodeURIComponent(OURA.TZ) + '&forecast_days=7';
   const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) throw new Error('Open-Meteo ' + r.getResponseCode());
-  const h = JSON.parse(r.getContentText()).hourly;
+  const body = JSON.parse(r.getContentText());
+  const h = body.hourly;
+  const sun = {}; // 'yyyy-MM-dd' -> { rise: 'HH:MM', set: 'HH:MM' } (local time strings)
+  (body.daily && body.daily.time || []).forEach((d, i) => { sun[d] = { rise: body.daily.sunrise[i].slice(11, 16), set: body.daily.sunset[i].slice(11, 16) }; });
+  const mins = hm => { const [a, b] = hm.split(':').map(Number); return a * 60 + b; };
+  const ampm = hm => { let [a, b] = hm.split(':').map(Number); const p = a >= 12 ? 'PM' : 'AM'; a = a % 12 || 12; return a + ':' + (b < 10 ? '0' : '') + b + ' ' + p; };
   const at = {}; // 'yyyy-MM-ddTHH' -> index
   h.time.forEach((t, i) => { at[t.slice(0, 13)] = i; });
   const days = [...new Set(h.time.map(t => t.slice(0, 10)))];
@@ -311,13 +316,17 @@ function weatherSync() {
     const dir = wxCompass_(h.wind_direction_10m[idx[Math.floor(idx.length / 2)]]);
     const precip = Math.round(max('precipitation_probability'));
     const wet = precip >= WX.WET_PRECIP_PCT || max('weather_code') >= 51; // drizzle, rain, snow, storms
-    const run = wet ? 'Inside (rain)' : temp < WX.RUN_INSIDE_BELOW ? 'Inside (cold)' : temp > WX.RUN_OUTSIDE_ABOVE ? 'Outside' : 'Either';
-    const ride = wet ? 'Inside (rain)' : temp < WX.RIDE_OUTSIDE_FROM ? 'Inside (cold)' : wind > WX.RIDE_MAX_WIND ? 'Inside (wind)' : 'Outside';
+    const sd = sun[d];
+    // Dark if any part of the window (start hour to end) falls before sunrise or after sunset.
+    const dark = sd ? (w.hours[0] * 60 < mins(sd.rise) || w.end * 60 > mins(sd.set)) : false;
+    const run = wet ? 'Inside (rain)' : dark ? 'Inside (dark)' : temp < WX.RUN_INSIDE_BELOW ? 'Inside (cold)' : temp > WX.RUN_OUTSIDE_ABOVE ? 'Outside' : 'Either';
+    const ride = wet ? 'Inside (rain)' : dark ? 'Inside (dark)' : temp < WX.RIDE_OUTSIDE_FROM ? 'Inside (cold)' : wind > WX.RIDE_MAX_WIND ? 'Inside (wind)' : 'Outside';
     rows.push([d, w.name, temp, Math.round(mean('apparent_temperature')), wind, Math.round(max('wind_gusts_10m')), dir,
-      precip, wxText_(max('weather_code')), run, ride, stamp]);
+      precip, wxText_(max('weather_code')), run, ride, sd ? ampm(sd.rise) : '', sd ? ampm(sd.set) : '', dark ? 'Yes' : 'No', stamp]);
   }));
   const sh = ouraTab_(ouraSS_(), WX.TAB, WX_HEADERS);
-  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, WX_HEADERS.length).clearContent();
+  sh.getRange(1, 1, 1, WX_HEADERS.length).setValues([WX_HEADERS]).setFontWeight('bold');
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(sh.getLastColumn(), WX_HEADERS.length)).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, WX_HEADERS.length).setValues(rows);
   return rows.length;
 }
