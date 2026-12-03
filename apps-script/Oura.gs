@@ -35,7 +35,17 @@ const OURA_HEADERS = [
 ];
 const LOG_HEADERS = ['Run At', 'Date Affected', 'Action', 'Workout', 'Reason'];
 const COACH_TAB = 'Coach';
-const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason', 'Strength', 'Next 7 Days', 'Heads Up'];
+const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason', 'Strength', 'Next 7 Days', 'Heads Up', 'Weather'];
+
+/* Weather overlay (home = Greenwood, IN). Training windows: midday 11–1 at home, evening ~7 PM otherwise. */
+const WX = {
+  TAB: 'Weather',
+  LAT: 39.6137, LON: -86.1067, PLACE: 'Greenwood',
+  WINDOWS: [{ name: 'Midday 11–1', hours: [11, 12, 13] }, { name: 'Evening 7 PM', hours: [19] }],
+  RUN_INSIDE_BELOW: 20, RUN_OUTSIDE_ABOVE: 55,   // °F; in between = either
+  RIDE_OUTSIDE_FROM: 50, RIDE_MAX_WIND: 10,       // °F, mph
+};
+const WX_HEADERS = ['Date', 'Window', 'Temp °F', 'Feels °F', 'Wind mph', 'Gust mph', 'Wind From', 'Precip %', 'Conditions', 'Run', 'Ride', 'Updated'];
 
 /* ---------------- setup ---------------- */
 
@@ -181,6 +191,7 @@ function ouraGet_(path, params, optional) {
 /* ---------------- sync ---------------- */
 
 function ouraSync() {
+  try { weatherSync(); } catch (e) { console.warn('weatherSync: ' + e); }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return 0;
   try {
@@ -252,13 +263,14 @@ function coachData_() {
       .map(r => headers.reduce((o, h, i) => (o[h] = r[i], o), {}));
   };
   const oura = rowsAsObjects(ss.getSheetByName(OURA.TAB), OURA_HEADERS, 14, false); // newest first
+  const weather = rowsAsObjects(ss.getSheetByName(WX.TAB), WX_HEADERS, 14, false); // soonest first
   const log = rowsAsObjects(ss.getSheetByName(OURA.LOG_TAB), LOG_HEADERS, 8, true).reverse(); // newest first
   const today = {};
   const c = ss.getSheetByName(COACH_TAB);
   if (c && c.getLastRow() > 1) {
     c.getRange(2, 1, c.getLastRow() - 1, 2).getDisplayValues().forEach(r => { if (r[0]) today[r[0]] = r[1]; });
   }
-  return { oura: oura, log: log, today: today };
+  return { oura: oura, log: log, today: today, weather: weather, place: WX.PLACE };
 }
 
 function coachTab_(ss) {
@@ -271,6 +283,59 @@ function coachTab_(ss) {
     sh.setFrozenRows(1);
   }
   return sh;
+}
+
+/* ---------------- weather ---------------- */
+
+function weatherSync() {
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + WX.LAT + '&longitude=' + WX.LON +
+    '&hourly=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,weather_code' +
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=' + encodeURIComponent(OURA.TZ) + '&forecast_days=7';
+  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Open-Meteo ' + r.getResponseCode());
+  const h = JSON.parse(r.getContentText()).hourly;
+  const at = {}; // 'yyyy-MM-ddTHH' -> index
+  h.time.forEach((t, i) => { at[t.slice(0, 13)] = i; });
+  const days = [...new Set(h.time.map(t => t.slice(0, 10)))];
+  const stamp = Utilities.formatDate(new Date(), OURA.TZ, 'yyyy-MM-dd HH:mm');
+  const pad = n => (n < 10 ? '0' : '') + n;
+  const rows = [];
+  days.forEach(d => WX.WINDOWS.forEach(w => {
+    const idx = w.hours.map(hr => at[d + 'T' + pad(hr)]).filter(i => i !== undefined);
+    if (!idx.length) return;
+    const mean = k => idx.reduce((a, i) => a + h[k][i], 0) / idx.length;
+    const max = k => Math.max(...idx.map(i => h[k][i]));
+    const temp = Math.round(mean('temperature_2m'));
+    const wind = Math.round(max('wind_speed_10m'));
+    const dir = wxCompass_(h.wind_direction_10m[idx[Math.floor(idx.length / 2)]]);
+    const run = temp < WX.RUN_INSIDE_BELOW ? 'Inside' : temp > WX.RUN_OUTSIDE_ABOVE ? 'Outside' : 'Either';
+    const ride = temp < WX.RIDE_OUTSIDE_FROM ? 'Inside (cold)' : wind > WX.RIDE_MAX_WIND ? 'Inside (wind)' : 'Outside';
+    rows.push([d, w.name, temp, Math.round(mean('apparent_temperature')), wind, Math.round(max('wind_gusts_10m')), dir,
+      Math.round(max('precipitation_probability')), wxText_(max('weather_code')), run, ride, stamp]);
+  }));
+  const sh = ouraTab_(ouraSS_(), WX.TAB, WX_HEADERS);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, WX_HEADERS.length).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, WX_HEADERS.length).setValues(rows);
+  return rows.length;
+}
+
+function wxCompass_(deg) {
+  const p = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  return p[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+}
+
+function wxText_(c) {
+  if (c >= 95) return 'Thunderstorms';
+  if (c >= 85) return 'Snow showers';
+  if (c >= 80) return 'Rain showers';
+  if (c >= 71) return 'Snow';
+  if (c >= 66) return 'Freezing rain';
+  if (c >= 61) return 'Rain';
+  if (c >= 51) return 'Drizzle';
+  if (c >= 45) return 'Fog';
+  if (c >= 3) return 'Cloudy';
+  if (c >= 1) return 'Partly cloudy';
+  return 'Clear';
 }
 
 /* ---------------- sheet helpers ---------------- */

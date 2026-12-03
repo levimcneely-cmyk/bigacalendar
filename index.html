@@ -167,6 +167,14 @@ button{font:inherit;color:inherit}
 .card li b{flex:0 0 88px;font-weight:700;color:var(--muted);white-space:nowrap}
 .card li.today b{color:var(--ink)}
 .card .sub{font-size:13px;color:var(--muted)}
+.wx{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:15px}
+.wx .t{font-size:26px;font-weight:800;line-height:1;grid-row:span 2;align-self:center}
+.wx .t small{font-size:14px;color:var(--muted);font-weight:600}
+.verdict{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:7px;background:#3a3a3a}
+.tag.out{background:#1f5f33;color:#d7ffe0}.tag.in{background:#5a3a1a;color:#ffe3c4}
+.wxday{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center}
+.card li.wxday b{flex:none}.wxday span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion: reduce){.sheet,.scrim{transition:none}}
 </style>
 </head>
@@ -497,9 +505,27 @@ function coachHTML() {
 
   h += '<div class="cards">';
   h += `<div class="card"><h3>Today</h3>${t.Workout ? `<div class="big">${esc(t.Workout)}</div>` : '<div class="sub">Waiting on the 6 AM plan.</div>'}
-    ${t.Details ? `<p>${esc(t.Details)}</p>` : ''}${t.Reason ? `<p class="sub" style="margin-top:8px">Why: ${esc(t.Reason)}</p>` : ''}
+    ${t.Details ? `<p>${esc(t.Details)}</p>` : ''}${t.Weather ? `<p style="margin-top:6px">🌤 ${esc(t.Weather)}</p>` : ''}${t.Reason ? `<p class="sub" style="margin-top:8px">Why: ${esc(t.Reason)}</p>` : ''}
     ${t.Strength ? `<p style="margin-top:10px"><b>Strength:</b> ${esc(t.Strength)}</p>` : ''}</div>`;
   if (next) h += `<div class="card"><h3>Next 7 days</h3><ul>${next}</ul></div>`;
+  const wx = c.weather || [];
+  if (wx.length) {
+    const tag = (label, v) => {
+      const cls = /^outside/i.test(v) ? 'out' : /^inside/i.test(v) ? 'in' : '';
+      return `<span class="tag ${cls}">${label}: ${esc(v)}</span>`;
+    };
+    const winBlock = w => `<div style="margin-top:10px"><div class="sub">${esc(w.Window)}${w.Date !== todayK ? ' · ' + esc(w.Date.slice(5)) : ''}</div>
+      <div class="wx"><div class="t">${esc(w['Temp °F'])}<small>°F</small></div>
+      <div>${esc(w.Conditions)} · feels ${esc(w['Feels °F'])}°${+w['Precip %'] >= 30 ? ` · <b>${esc(w['Precip %'])}% precip</b>` : ''}</div>
+      <div>Wind ${esc(w['Wind mph'])} mph from ${esc(w['Wind From'])}${+w['Gust mph'] > +w['Wind mph'] + 5 ? `, gusts ${esc(w['Gust mph'])}` : ''}</div></div>
+      <div class="verdict">${tag('Run', w.Run)}${tag('Ride', w.Ride)}</div></div>`;
+    const todays = wx.filter(w => w.Date === todayK);
+    const later = wx.filter(w => w.Date > todayK && /^Midday/.test(w.Window)).slice(0, 5);
+    const dayName = d => { const x = parseYmd(d); return DOW3[x.getDay()] + ' ' + (x.getMonth() + 1) + '/' + x.getDate(); };
+    h += `<div class="card"><h3>Weather · ${esc(c.place || 'Home')}</h3>${todays.map(winBlock).join('')}
+      ${later.length ? `<h3 style="margin-top:14px">Next days · midday · wind mph</h3><ul>${later.map(w =>
+        `<li class="wxday"><b>${esc(dayName(w.Date))}</b><span>${esc(w['Temp °F'])}° · ${esc(w['Wind mph'])} ${esc(w['Wind From'])}</span><span class="tag ${/^out/i.test(w.Ride) ? 'out' : 'in'}" title="Ride ${esc(w.Ride)}">🚲 ${/^out/i.test(w.Ride) ? 'Out' : 'In'}</span></li>`).join('')}</ul>` : ''}</div>`;
+  }
   h += `<div class="card"><h3>Recent changes</h3>${log.length ? '<ul>' + log.slice(0, 6).map(r =>
       `<li><b>${esc(String(r['Date Affected'] || '').slice(5))}</b><span>${esc(r.Action)}: ${esc(r.Workout)}<br><span class="sub">${esc(r.Reason)}</span></span></li>`).join('') + '</ul>'
     : '<div class="sub">No changes yet. When the coach moves a workout, it shows up here.</div>'}
