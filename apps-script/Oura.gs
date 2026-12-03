@@ -44,6 +44,7 @@ const WX = {
   WINDOWS: [{ name: 'Midday 11–1', hours: [11, 12, 13] }, { name: 'Evening 7 PM', hours: [19] }],
   RUN_INSIDE_BELOW: 20, RUN_OUTSIDE_ABOVE: 55,   // °F; in between = either
   RIDE_OUTSIDE_FROM: 50, RIDE_MAX_WIND: 10,       // °F, mph
+  WET_PRECIP_PCT: 50,                             // ≥ this chance of precip in the window = inside for both
 };
 const WX_HEADERS = ['Date', 'Window', 'Temp °F', 'Feels °F', 'Wind mph', 'Gust mph', 'Wind From', 'Precip %', 'Conditions', 'Run', 'Ride', 'Updated'];
 
@@ -308,10 +309,12 @@ function weatherSync() {
     const temp = Math.round(mean('temperature_2m'));
     const wind = Math.round(max('wind_speed_10m'));
     const dir = wxCompass_(h.wind_direction_10m[idx[Math.floor(idx.length / 2)]]);
-    const run = temp < WX.RUN_INSIDE_BELOW ? 'Inside' : temp > WX.RUN_OUTSIDE_ABOVE ? 'Outside' : 'Either';
-    const ride = temp < WX.RIDE_OUTSIDE_FROM ? 'Inside (cold)' : wind > WX.RIDE_MAX_WIND ? 'Inside (wind)' : 'Outside';
+    const precip = Math.round(max('precipitation_probability'));
+    const wet = precip >= WX.WET_PRECIP_PCT || max('weather_code') >= 51; // drizzle, rain, snow, storms
+    const run = wet ? 'Inside (rain)' : temp < WX.RUN_INSIDE_BELOW ? 'Inside (cold)' : temp > WX.RUN_OUTSIDE_ABOVE ? 'Outside' : 'Either';
+    const ride = wet ? 'Inside (rain)' : temp < WX.RIDE_OUTSIDE_FROM ? 'Inside (cold)' : wind > WX.RIDE_MAX_WIND ? 'Inside (wind)' : 'Outside';
     rows.push([d, w.name, temp, Math.round(mean('apparent_temperature')), wind, Math.round(max('wind_gusts_10m')), dir,
-      Math.round(max('precipitation_probability')), wxText_(max('weather_code')), run, ride, stamp]);
+      precip, wxText_(max('weather_code')), run, ride, stamp]);
   }));
   const sh = ouraTab_(ouraSS_(), WX.TAB, WX_HEADERS);
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, WX_HEADERS.length).clearContent();
