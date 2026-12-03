@@ -53,7 +53,7 @@ button{font:inherit;color:inherit}
 .grid{display:grid;gap:3px;text-transform:uppercase}
 .grid.portrait{grid-template-columns:30px repeat(7,minmax(0,1fr))}
 .grid.landscape{grid-template-columns:30px repeat(var(--wks),minmax(0,1fr));min-width:900px}
-.desk .seg,.desk #legend,.desk #summary{display:none}
+.desk #legend,.desk #summary{display:none}
 .sec+.sec{margin-top:32px}
 .sec-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px 33px}
 .sec-head h2{margin:0;font-size:22px;font-weight:800}
@@ -138,7 +138,7 @@ button{font:inherit;color:inherit}
 .rm{margin-left:auto;align-self:flex-start;background:none;border:1px solid #555;border-radius:8px;color:var(--muted);font-size:13px;font-weight:600;padding:5px 10px;cursor:pointer}
 .rm:disabled{opacity:.5}
 /* ---------- coach panel ---------- */
-.coach{margin:28px 0 8px;text-transform:none}
+.coach{margin:4px 0 24px;text-transform:none}
 .landscape .coach{margin-left:33px;max-width:1180px}
 .coach-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
 .coach-head h2{margin:0;font-size:22px;font-weight:800}
@@ -188,8 +188,8 @@ button{font:inherit;color:inherit}
       <button class="icon-btn" id="next" aria-label="Next year">›</button>
     </div>
     <div class="seg" role="group" aria-label="View">
-      <button id="v-outlook" aria-pressed="true">Outlook</button>
-      <button id="v-activity" aria-pressed="false">Activity</button>
+      <button id="v-activity" aria-pressed="true">Activity</button>
+      <button id="v-outlook" aria-pressed="false">Outlook</button>
     </div>
     <button class="icon-btn" id="refresh" aria-label="Refresh">↻</button>
   </div>
@@ -227,7 +227,7 @@ const LS = { key: 'ao_key', cache: 'ao_cache' };
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const DOW3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DOW2 = ['Su','Mo','Tu','We','Th','Fr','Sa'];
-const state = { year: new Date().getFullYear(), view: 'outlook', data: null, sel: null };
+const state = { year: new Date().getFullYear(), view: 'activity', data: null, sel: null };
 let I = { idx: {}, cats: {} };
 
 const $ = id => document.getElementById(id);
@@ -366,21 +366,22 @@ function render() {
   wrap.className = 'wrap ' + (land ? 'landscape' : 'portrait');
 
   if (land) {
-    // desktop: both calendars stacked, no toggle
+    // desktop: same toggle as phone; Activity = coach analytics on top, then the grid
     $('legend').innerHTML = ''; $('summary').innerHTML = '';
-    wrap.innerHTML =
-      `<section class="sec"><div class="sec-head"><h2>Outlook</h2><div class="legend">${legendHTML('outlook')}</div></div>` +
-      gridHTML('outlook', true, weeks, y, todayK) + '</section>' +
-      `<section class="sec"><div class="sec-head"><h2>Activity</h2><div class="summary">${summaryHTML()}</div>${legendHTML('activity')}</div>` +
-      gridHTML('activity', true, weeks, y, todayK) + '</section>' + coachHTML();
+    wrap.innerHTML = state.view === 'activity'
+      ? coachHTML() +
+        `<section class="sec"><div class="sec-head"><h2>Activity</h2><div class="summary">${summaryHTML()}</div>${legendHTML('activity')}</div>` +
+        gridHTML('activity', true, weeks, y, todayK) + '</section>'
+      : `<section class="sec"><div class="sec-head"><h2>Outlook</h2><div class="legend">${legendHTML('outlook')}</div></div>` +
+        gridHTML('outlook', true, weeks, y, todayK) + '</section>';
   } else {
     $('legend').innerHTML = legendHTML(state.view);
     $('summary').innerHTML = state.view === 'activity' ? summaryHTML() : '';
-    wrap.innerHTML = gridHTML(state.view, false, weeks, y, todayK) + (state.view === 'activity' ? coachHTML() : '');
+    wrap.innerHTML = (state.view === 'activity' ? coachHTML() : '') + gridHTML(state.view, false, weeks, y, todayK);
   }
   document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px');
 
-  if (!land && !scrolledToToday && state.data && t.getFullYear() === y) {
+  if (!land && !scrolledToToday && state.view === 'outlook' && state.data && t.getFullYear() === y) {
     scrolledToToday = true;
     const el = document.querySelector('.d.today');
     if (el) el.scrollIntoView({ block: 'center' });
