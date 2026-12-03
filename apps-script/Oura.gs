@@ -39,7 +39,7 @@ const OURA_ALL = OURA_HEADERS.concat(STATUS_HEADERS);
 const COACH_CACHE_KEY = 'coach_v1';
 const LOG_HEADERS = ['Run At', 'Date Affected', 'Action', 'Workout', 'Reason'];
 const COACH_TAB = 'Coach';
-const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason', 'Strength', 'Next 7 Days', 'Heads Up', 'Weather'];
+const COACH_FIELDS = ['Updated', 'Status', 'Call', 'Workout', 'Details', 'Reason', 'Strength', 'Next 7 Days', 'Heads Up', 'Weather', 'Basis'];
 
 /* Weather overlay (home = Greenwood, IN). Training windows: midday 11–1 at home, evening ~7 PM otherwise. */
 const WX = {
@@ -61,14 +61,15 @@ function ouraSetup() {
   ouraTab_(ss, WX.TAB, WX_HEADERS);
   coachTab_(ss);
   ScriptApp.getProjectTriggers()
-    .filter(t => ['ouraSync', 'ouraSyncFull'].indexOf(t.getHandlerFunction()) >= 0)
+    .filter(t => ['ouraSync', 'ouraSyncFull', 'ouraTick'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('ouraSync').timeBased().everyHours(1).create();
+  // Every 15 min: syncs each tick 6–10 AM (so Oura lands minutes after you open the app), hourly otherwise.
+  ScriptApp.newTrigger('ouraTick').timeBased().everyMinutes(15).create();
   // Guaranteed fresh pull right before the 5:49 AM coach run (fires ~5:15–5:45).
   ScriptApp.newTrigger('ouraSyncFull').timeBased().everyDays(1).atHour(5).nearMinute(30)
     .inTimezone(OURA.TZ).create();
   ouraSyncFull();
-  Logger.log('Tabs ready; hourly sync and 5:30 AM pre-coach sync installed.');
+  Logger.log('Tabs ready; 15-min morning / hourly sync and 5:30 AM pre-coach sync installed.');
 }
 
 function ouraConnect() {
@@ -201,6 +202,22 @@ function ouraGet_(path, params, optional) {
 /* ---------------- sync ---------------- */
 
 function ouraSync() { return ouraSync_(OURA.DAYS_BACK); }
+
+/** 15-minute trigger: every tick from 6 to 10 AM until today's Oura row is in, otherwise once an hour. */
+function ouraTick() {
+  const now = new Date();
+  const hour = +Utilities.formatDate(now, OURA.TZ, 'H');
+  const today = Utilities.formatDate(now, OURA.TZ, 'yyyy-MM-dd');
+  const hourKey = Utilities.formatDate(now, OURA.TZ, 'yyyy-MM-dd HH');
+  const p = ouraProps_();
+  const morning = hour >= 6 && hour < 10 && p.getProperty('OURA_HAVE_TODAY') !== today;
+  if (!morning && p.getProperty('OURA_LAST_HOUR') === hourKey) return;
+  p.setProperty('OURA_LAST_HOUR', hourKey);
+  ouraSync();
+  const sh = ouraSS_().getSheetByName(OURA.TAB);
+  const top = sh && sh.getLastRow() > 1 ? sh.getRange(2, 1, 1, 2).getDisplayValues()[0] : [];
+  if (top[0] === today && top[1] !== '') p.setProperty('OURA_HAVE_TODAY', today);
+}
 function ouraSyncFull() { return ouraSync_(OURA.DAYS_BACK_FULL); }
 
 function ouraSync_(daysBack) {

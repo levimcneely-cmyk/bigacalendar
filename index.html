@@ -487,7 +487,7 @@ function coachHTML() {
 
   let h = `<section class="coach" aria-label="Coach">
     <div class="coach-head"><h2>Coach</h2>${statusLabel ? `<span class="pill ${pill}">${esc(statusLabel)}</span>` : ''}${streak >= 2 ? `<span class="sub">Green streak: ${streak} days${streak >= 3 ? ' · plan can flex earlier' : ''}</span>` : ''}
-      <span class="coach-upd">${t.Updated ? 'Plan updated ' + esc(t.Updated) : 'First plan lands at 6 AM'}${cur.Updated ? ' · Oura synced ' + esc(String(cur.Updated).slice(11)) : ''}</span></div>`;
+      <span class="coach-upd">${coachToday && /^prov/i.test(t.Basis || '') ? '<b style="color:#FFC000">Provisional</b> until Oura syncs · ' : ''}${t.Updated ? 'Plan updated ' + esc(t.Updated) : 'First plan lands at 6 AM'}${cur.Updated ? ' · Oura synced ' + esc(String(cur.Updated).slice(11)) : ''}</span></div>`;
   if (t.Call) h += `<p class="call">${esc(t.Call)}</p>`;
   if (o.length && !fresh) h += `<p class="call" style="font-size:15px;color:var(--muted)">Last night's Oura data isn't in yet. Open the Oura app to sync. Showing ${esc(cur.Date)}.</p>`;
 
