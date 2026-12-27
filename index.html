@@ -175,6 +175,30 @@ button{font:inherit;color:inherit}
 .tag.out{background:#1f5f33;color:#d7ffe0}.tag.in{background:#5a3a1a;color:#ffe3c4}
 .wxday{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center}
 .card li.wxday b{flex:none}.wxday span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------- bible reading ---------- */
+.bible{background:var(--cell);border-radius:10px;padding:12px 14px 8px;margin:4px 0 18px;max-width:560px}
+.landscape .bible{margin-left:33px}
+.bible-head{display:flex;align-items:center;gap:4px}
+.bible-head h2{margin:0 auto 0 0;font-size:22px;font-weight:800}
+.bible-head .icon-btn{width:44px;height:44px;margin:-6px 0}
+.bible-head .icon-btn:disabled{opacity:.25}
+.bible .sub{font-size:14px;color:var(--muted)}
+.bible .late{color:#FFC000}
+.bible-days{list-style:none;margin:8px 0 0;padding:0}
+.bible-days li{border-top:1px solid #383838}
+.rd{display:grid;grid-template-columns:56px 1fr auto 28px;gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 0;
+  background:none;border:0;text-align:left;font-size:17px;font-weight:700;color:var(--ink)}
+button.rd{cursor:pointer}
+.rd .dt,.rd .mn{font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.rd.now .dt{color:#FFC000}
+.rd.open{font-weight:500;color:var(--muted)}
+.rd .ck{width:28px;height:28px;border-radius:50%;border:2px solid #777;display:flex;align-items:center;justify-content:center;
+  font-size:17px;font-weight:800;line-height:1;color:transparent}
+.rd[aria-pressed="true"] .ck{background:#39d353;border-color:#39d353;color:#111}
+.rd[aria-pressed="true"] .tx{color:var(--muted)}
+.bible-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid #383838}
+.lnk{background:none;border:0;min-height:44px;padding:0;font-size:14px;font-weight:700;color:#FFC000;cursor:pointer}
+.d .bk{position:absolute;top:2px;right:3px;font-size:10px;font-weight:800;line-height:1;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.8)}
 @media (prefers-reduced-motion: reduce){.sheet,.scrim{transition:none}}
 </style>
 </head>
@@ -224,6 +248,77 @@ const API_URL  = 'https://script.google.com/macros/s/AKfycbytxMyR1CfGNWHXdEgCn0m
 /* ======================== */
 
 const LS = { key: 'ao_key', cache: 'ao_cache' };
+/* Bible reading: one book per week, Sunday to Saturday. Change the date to move the whole plan.
+   Each row: book, last chapter of each day's reading, minutes per day (225 words a minute). */
+const BIBLE_START = '2027-01-03';
+const BIBLE_PLAN = [
+  ["Genesis",[9,18,24,30,37,43,50],[23,21,21,22,24,22,22]],
+  ["Exodus",[7,12,18,24,29,34,40],[19,19,18,18,18,17,20]],
+  ["Leviticus",[5,9,13,16,20,24,27],[13,14,15,15,12,13,15]],
+  ["Numbers",[4,8,14,19,24,30,36],[16,17,20,18,17,18,19]],
+  ["Deuteronomy",[4,9,14,20,26,30,34],[19,16,16,16,16,17,14]],
+  ["Joshua",[4,7,9,12,17,21,24],[10,10,8,10,12,11,11]],
+  ["Judges",[4,7,9,13,16,19,21],[13,12,10,11,10,10,8]],
+  ["Ruth",[1,2,3,4],[3,3,2,3]],
+  ["1 Samuel",[5,10,14,17,21,25,31],[15,15,15,14,13,15,15]],
+  ["2 Samuel",[4,8,12,15,18,21,24],[13,11,11,14,11,12,11]],
+  ["1 Kings",[3,7,10,13,16,19,22],[15,14,15,14,12,12,16]],
+  ["2 Kings",[4,8,11,15,18,22,25],[16,16,13,14,13,13,12]],
+  ["1 Chronicles",[4,7,11,16,21,26,29],[11,11,11,13,12,13,11]],
+  ["2 Chronicles",[6,12,18,23,28,32,36],[16,15,15,14,15,16,15]],
+  ["Ezra",[2,4,6,7,8,9,10],[5,5,5,3,4,3,4]],
+  ["Nehemiah",[2,4,6,8,9,11,13],[4,7,5,7,5,6,8]],
+  ["Esther",[1,2,3,5,7,8,10],[3,3,2,4,3,3,4]],
+  ["Job",[6,12,19,26,31,37,42],[11,10,11,10,10,11,10]],
+  ["Psalms",[25,44,68,85,105,119,150],[26,26,27,25,26,27,23]],
+  ["Proverbs",[5,10,14,19,23,27,31],[9,10,8,10,9,9,9]],
+  ["Ecclesiastes",[2,4,6,7,8,10,12],[4,4,4,3,2,4,3]],
+  ["Song of Solomon",[1,2,3,4,5,7,8],[1,1,1,2,2,2,2]],
+  ["Isaiah",[9,21,30,40,47,57,66],[21,22,22,23,20,22,21]],
+  ["Jeremiah",[7,15,24,31,37,47,52],[25,23,26,26,22,26,27]],
+  ["Lamentations",[1,2,3,4,5],[3,4,4,2,1]],
+  ["Ezekiel",[9,16,22,29,36,42,48],[22,23,22,23,25,22,22]],
+  ["Daniel",[2,3,4,6,8,10,12],[8,4,5,8,7,7,8]],
+  ["Hosea",[2,4,6,8,10,12,14],[4,3,3,3,4,3,3]],
+  ["Joel",[1,2,3],[2,4,2]],
+  ["Amos",[1,2,4,5,7,8,9],[2,2,3,3,3,2,2]],
+  ["Obadiah",[1],[3]],
+  ["Jonah",[1,2,3,4],[2,1,1,1]],
+  ["Micah",[1,2,3,4,5,6,7],[2,2,1,2,2,2,2]],
+  ["Nahum",[1,2,3],[2,1,2]],
+  ["Habakkuk",[1,2,3],[2,2,2]],
+  ["Zephaniah",[1,2,3],[2,2,2]],
+  ["Haggai",[1,2],[2,3]],
+  ["Zechariah",[2,5,7,8,10,12,14],[4,4,3,3,4,4,4]],
+  ["Malachi",[1,2,3,4],[2,2,2,1]],
+  ["Matthew",[5,10,13,18,22,25,28],[13,16,13,15,14,12,14]],
+  ["Mark",[3,5,7,9,11,13,16],[9,7,8,8,8,8,13]],
+  ["Luke",[3,6,9,12,17,21,24],[15,13,17,15,16,15,15]],
+  ["John",[4,6,8,11,14,18,21],[14,11,10,12,12,13,11]],
+  ["Acts",[4,8,12,16,20,24,28],[13,15,14,16,14,14,14]],
+  ["Romans",[2,5,7,9,11,14,16],[6,7,5,7,5,6,5]],
+  ["1 Corinthians",[3,6,8,10,12,14,16],[6,6,6,6,6,5,7]],
+  ["2 Corinthians",[2,4,6,8,10,11,13],[4,4,4,4,4,3,4]],
+  ["Galatians",[1,2,3,4,5,6],[2,2,3,3,2,2]],
+  ["Ephesians",[1,2,3,4,5,6],[2,2,2,3,2,2]],
+  ["Philippians",[1,2,3,4],[3,3,2,2]],
+  ["Colossians",[1,2,3,4],[3,2,2,2]],
+  ["1 Thessalonians",[1,2,3,4,5],[1,2,1,2,2]],
+  ["2 Thessalonians",[1,2,3],[1,2,2]],
+  ["1 Timothy",[1,2,3,4,5,6],[2,1,1,1,2,2]],
+  ["2 Timothy",[1,2,3,4],[2,2,1,2]],
+  ["Titus",[1,2,3],[2,1,1]],
+  ["Philemon",[1],[2]],
+  ["Hebrews",[2,5,7,9,10,11,13],[3,5,4,5,3,4,5]],
+  ["James",[1,2,3,4,5],[2,2,2,2,2]],
+  ["1 Peter",[1,2,3,4,5],[3,2,2,2,1]],
+  ["2 Peter",[1,2,3],[2,3,2]],
+  ["1 John",[1,2,3,4,5],[1,3,2,2,2]],
+  ["2 John",[1],[1]],
+  ["3 John",[1],[1]],
+  ["Jude",[1],[3]],
+  ["Revelation",[2,6,10,13,16,19,22],[6,8,7,7,6,8,8]]
+];
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const DOW3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DOW2 = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -242,6 +337,7 @@ const isBreak = cat => /school/i.test(cat || '');
 
 /* ---------- data ---------- */
 async function load() {
+  const seq = bible.seq;
   const key = lsGet(LS.key);
   if (!key) return showGate();
   if (!state.data) {
@@ -259,8 +355,9 @@ async function load() {
       }
       throw new Error(j.error || 'Unknown error');
     }
+    if (seq !== bible.seq) return load(); // a check mark was saved while this was loading
     state.data = j; lsSet(LS.cache, JSON.stringify(j));
-    setStatus(''); build(); render();
+    setStatus(''); build(); render(); bibleFlush();
   } catch (err) {
     setStatus(state.data ? 'Offline. Showing your last sync.' : 'Couldn\u2019t load the calendar: ' + err.message);
   }
@@ -274,7 +371,9 @@ function build() {
     cats[name.toLowerCase()] = { name, color: String(c.Color || '#888'), order: +c.Order || 99, group: String(c.Group || 'Event') };
   });
   const day = k => idx[k] || (idx[k] = { ev: [], brk: [], wo: [] });
+  bible.saved = {};
   (state.data.events || []).forEach(e => {
+    if (e.category === BIBLE_CAT) { (bible.saved[e.start] || (bible.saved[e.start] = [])).push(e.id); return; }
     const d = parseYmd(e.start), end = parseYmd(e.end || e.start);
     for (let g = 0; d <= end && g < 400; g++) {
       const o = day(ymd(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -296,11 +395,105 @@ function splitBg(colors) {
     colors.map((c, i) => `${c} ${(i * step).toFixed(2)}%, ${c} ${((i + 1) * step).toFixed(2)}%`).join(',') + ')';
 }
 
+/* ---------- bible reading ---------- */
+// A finished day is saved as an Events row with category "Bible". Unchecking cancels that row.
+const BIBLE_CAT = 'Bible';
+const bible = { saved: {}, pending: {}, seq: 0, busy: false, week: null, err: '' };
+try { bible.pending = JSON.parse(lsGet('ao_bible') || '{}') || {}; } catch (e) {}
+
+const keyOf = d => ymd(d.getFullYear(), d.getMonth(), d.getDate());
+const bibleOffset = k => Math.round((Date.parse(k) - Date.parse(BIBLE_START)) / 864e5);
+function bibleDate(w, i) { const d = parseYmd(BIBLE_START); d.setDate(d.getDate() + w * 7 + i); return keyOf(d); }
+
+/** Reading for a date, or null when the plan has nothing that day. */
+function reading(k) {
+  const n = bibleOffset(k), w = Math.floor(n / 7), i = ((n % 7) + 7) % 7;
+  if (n < 0 || w >= BIBLE_PLAN.length) return null;
+  const [book, ends, mins] = BIBLE_PLAN[w];
+  if (i >= ends.length) return null;
+  const a = i ? ends[i - 1] + 1 : 1, b = ends[i];
+  const name = book === 'Psalms' && a === b ? 'Psalm' : book;
+  return { text: `${name} ${a === b ? a : a + '–' + b}`, chapters: b - a + 1, min: mins[i] };
+}
+const isRead = k => k in bible.pending ? bible.pending[k] : !!(bible.saved[k] || []).length;
+
+function readBtn(k, dateLabel, cls) {
+  const r = reading(k);
+  return `<button class="rd ${cls || ''}" data-read="${k}" aria-pressed="${isRead(k)}" aria-label="${esc(dateLabel + ', ' + r.text)}, read">
+    <span class="dt">${esc(dateLabel)}</span><span class="tx">${esc(r.text)}</span><span class="mn">${r.min} min</span><span class="ck" aria-hidden="true">✓</span></button>`;
+}
+
+function bibleHTML(land) {
+  if (!state.data) return '';
+  const todayK = keyOf(new Date()), last = BIBLE_PLAN.length - 1;
+  const cur = Math.max(0, Math.min(last, Math.floor(bibleOffset(todayK) / 7)));
+  const w = bible.week == null ? cur : bible.week;
+  let chapters = 0, late = 0;
+  for (let x = 0; x <= last; x++) BIBLE_PLAN[x][1].forEach((_, i) => {
+    const k = bibleDate(x, i);
+    if (isRead(k)) chapters += reading(k).chapters; else if (k < todayK) late++;
+  });
+  const before = todayK < BIBLE_START;
+  const note = bible.err ? `<span class="late">${esc(bible.err)}</span>`
+    : before ? `Starts ${parseYmd(BIBLE_START).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`
+    : late ? `<span class="late">${late} ${late === 1 ? 'reading' : 'readings'} to catch up</span>` : 'All caught up';
+  let rows = '';
+  for (let i = 0; i < 7; i++) {
+    const k = bibleDate(w, i), d = parseYmd(k), lab = `${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`;
+    const now = k === todayK ? 'now' : '';
+    rows += '<li>' + (reading(k) ? readBtn(k, lab, now) : `<div class="rd open ${now}"><span class="dt">${lab}</span><span>Open day</span></div>`) + '</li>';
+  }
+  return `<section class="bible" aria-label="Bible reading">
+    <div class="bible-head"><h2>${esc(BIBLE_PLAN[w][0])}</h2>
+      <button class="icon-btn" data-bk="${w - 1}" aria-label="Previous book"${w === 0 ? ' disabled' : ''}>‹</button>
+      <button class="icon-btn" data-bk="${w + 1}" aria-label="Next book"${w === last ? ' disabled' : ''}>›</button></div>
+    <div class="sub">Bible reading, week ${w + 1} of ${BIBLE_PLAN.length}. ${note}</div>
+    <ul class="bible-days">${rows}</ul>
+    <div class="bible-foot"><span class="sub">${chapters.toLocaleString()} of 1,189 chapters read</span>
+      ${w !== cur ? '<button class="lnk" data-bk="now">This week</button>'
+        : !land && state.year === new Date().getFullYear() ? '<button class="lnk" data-bk="jump">Go to today</button>' : ''}</div></section>`;
+}
+
+function toggleRead(k) {
+  bible.pending[k] = !isRead(k);
+  lsSet('ao_bible', JSON.stringify(bible.pending));
+  render(); bibleFlush();
+}
+
+/** Send unsaved check marks one at a time. Anything that fails stays queued for the next sync. */
+async function bibleFlush() {
+  if (bible.busy || !state.data || !lsGet(LS.key)) return;
+  bible.busy = true;
+  const had = bible.err; let k;
+  try {
+    while ((k = Object.keys(bible.pending)[0])) {
+      const want = bible.pending[k], ids = (bible.saved[k] || []).slice(), r = reading(k);
+      if (want && !ids.length && r) {
+        const j = await post({ action: 'add', event: { label: 'Bible', name: r.text, category: BIBLE_CAT, start: k, end: '', race: false } });
+        bible.seq++;
+        state.data.events = (state.data.events || []).concat({ id: j.id, label: 'Bible', name: r.text, category: BIBLE_CAT, start: k, end: k });
+      } else if (!want) {
+        for (const id of ids) {
+          try { await post({ action: 'cancel', id }); } catch (x) { if (x.message !== 'event not found') throw x; }
+          bible.seq++;
+          state.data.events = state.data.events.filter(e => e.id !== id);
+        }
+      }
+      if (bible.pending[k] === want) delete bible.pending[k];
+      lsSet('ao_bible', JSON.stringify(bible.pending));
+      lsSet(LS.cache, JSON.stringify(state.data));
+      build();
+    }
+    bible.err = '';
+  } catch (x) { bible.err = 'Saved on this phone. Will sync when you’re back online.'.replace('phone', isLandscape() ? 'computer' : 'phone'); }
+  bible.busy = false;
+  if (bible.err !== had) render();
+}
+
 /* ---------- render ---------- */
 const isLandscape = () => window.matchMedia('(min-width: 900px)').matches;
 const MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const HEAT = [30, 60, 120]; // minute thresholds: <30, 30-59, 60-119, 120+
-let scrolledToToday = false;
 
 function dayMinutes(o) { return o.wo.reduce((s, w) => s + (Number(w.min) || 0), 0); }
 function heatLevel(o) {
@@ -352,6 +545,7 @@ function gridHTML(view, land, weeks, y, todayK) {
 }
 
 function render() {
+  const act = document.activeElement, fk = act && act.dataset ? act.dataset.read : null, fin = act && act.closest && act.closest('#wrap');
   $('yr').textContent = state.year;
   $('v-outlook').setAttribute('aria-pressed', state.view === 'outlook');
   $('v-activity').setAttribute('aria-pressed', state.view === 'activity');
@@ -372,20 +566,15 @@ function render() {
       ? coachHTML() +
         `<section class="sec"><div class="sec-head"><h2>Activity</h2><div class="summary">${summaryHTML()}</div>${legendHTML('activity')}</div>` +
         gridHTML('activity', true, weeks, y, todayK) + '</section>'
-      : `<section class="sec"><div class="sec-head"><h2>Outlook</h2><div class="legend">${legendHTML('outlook')}</div></div>` +
+      : bibleHTML(true) + `<section class="sec"><div class="sec-head"><h2>Outlook</h2><div class="legend">${legendHTML('outlook')}</div></div>` +
         gridHTML('outlook', true, weeks, y, todayK) + '</section>';
   } else {
     $('legend').innerHTML = legendHTML(state.view);
     $('summary').innerHTML = state.view === 'activity' ? summaryHTML() : '';
-    wrap.innerHTML = (state.view === 'activity' ? coachHTML() : '') + gridHTML(state.view, false, weeks, y, todayK);
+    wrap.innerHTML = (state.view === 'activity' ? coachHTML() : bibleHTML(false)) + gridHTML(state.view, false, weeks, y, todayK);
   }
   document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px');
-
-  if (!land && !scrolledToToday && state.view === 'outlook' && state.data && t.getFullYear() === y) {
-    scrolledToToday = true;
-    const el = document.querySelector('.d.today');
-    if (el) el.scrollIntoView({ block: 'center' });
-  }
+  if (fk && fin) { const n = wrap.querySelector(`[data-read="${fk}"]`); if (n) n.focus({ preventScroll: true }); }
 }
 
 function cell(dt, y, todayK, showText, view) {
@@ -401,7 +590,7 @@ function cell(dt, y, todayK, showText, view) {
     if (colors.length) style = ` style="background:${splitBg(colors)}"`;
     else if (dow === 0 || dow === 6) cls += ' wk';
     if (o.brk.length) cls += ' brk';
-    tip = `${DOW3[dow]} ${MON3[m]} ${d}${label ? ': ' + label : ''}${o.brk.length ? ' (school break)' : ''}`;
+    tip = `${DOW3[dow]} ${MON3[m]} ${d}${label ? ': ' + label : ''}${o.brk.length ? ' (school break)' : ''}${reading(k) ? `. ${reading(k).text}${isRead(k) ? ', read' : ''}` : ''}`;
   } else {
     const lv = heatLevel(o);
     if (lv) cls += ' h' + lv;
@@ -414,7 +603,8 @@ function cell(dt, y, todayK, showText, view) {
   const inner = showText
     ? `<span class="n${d === 1 ? ' first' : ''}">${d}</span>` + (label ? `<span class="l">${esc(label)}</span>` : '')
     : '';
-  return `<div class="${cls}"${style} data-k="${k}" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">${inner}</div>`;
+  const mark = view === 'outlook' && reading(k) && isRead(k) ? '<span class="bk">✓</span>' : '';
+  return `<div class="${cls}"${style} data-k="${k}" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">${inner}${mark}</div>`;
 }
 
 function fmtMin(m) {
@@ -554,6 +744,8 @@ function openDay(k) {
 
   if (o.brk.length) h += `<div class="item"><div class="sw" style="background:var(--brk)"></div><div><div class="item-t">${esc(o.brk[0].name || 'School break')}</div><div class="item-s">${esc(fmtRange(o.brk[0]))}</div></div></div>`;
 
+  if (reading(k)) h += '<h3>Bible reading</h3>' + readBtn(k, DOW3[parseYmd(k).getDay()], '');
+
   h += '<h3>Events</h3>';
   h += o.ev.length ? o.ev.map(e => {
     const bits = [e.category, fmtRange(e)];
@@ -665,6 +857,8 @@ function openAdd(dateK) {
 }
 
 $('sheet-body').addEventListener('click', async e => {
+  const rd = e.target.closest('[data-read]');
+  if (rd) { toggleRead(rd.dataset.read); openDay(rd.dataset.read); return $('sheet-body').querySelector('[data-read]').focus({ preventScroll: true }); }
   const b = e.target.closest('.rm'); if (!b) return;
   if (!confirm(`Remove "${b.dataset.n}"? This removes every day of it.`)) return;
   b.disabled = true; b.textContent = 'Removing…';
@@ -691,6 +885,13 @@ $('v-outlook').onclick = () => { state.view = 'outlook'; render(); };
 $('v-activity').onclick = () => { state.view = 'activity'; render(); };
 $('scrim').onclick = closeDay;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDay(); });
+$('wrap').addEventListener('click', e => {
+  const rd = e.target.closest('[data-read]'); if (rd) return toggleRead(rd.dataset.read);
+  const nav = e.target.closest('[data-bk]'); if (!nav) return;
+  const v = nav.dataset.bk;
+  if (v === 'jump') { const el = document.querySelector('.d.today'); return el && el.scrollIntoView({ block: 'center' }); }
+  bible.week = v === 'now' ? null : +v; render();
+});
 $('wrap').addEventListener('click', e => { const c = e.target.closest('.d[data-k]'); if (c) openDay(c.dataset.k); });
 $('wrap').addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
