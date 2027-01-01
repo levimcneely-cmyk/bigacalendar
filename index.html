@@ -75,10 +75,6 @@ button{font:inherit;color:inherit}
 .d.void{background:transparent;cursor:default}
 .d.wk{background:#3f3f3f}
 .d.brk::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--brk);pointer-events:none}
-.d .n{position:absolute;top:2px;left:4px;font-size:10px;font-weight:600;line-height:1;color:rgba(255,255,255,.55)}
-.d .n.first{color:#fff;font-weight:800}
-.d .l{position:absolute;left:2px;right:2px;bottom:4px;text-align:center;font-size:10.5px;font-weight:700;line-height:1.1;
-  color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d.today{outline:2px solid var(--today);outline-offset:1px;z-index:2;overflow:visible}
 .d.sel{outline:2px dashed var(--today);outline-offset:1px;z-index:3;overflow:visible}
 
@@ -233,10 +229,16 @@ details.more[open] summary{display:none}
 .act>*{min-width:0}.act .tiles{margin:0}
 .act-h{margin:0;font-size:22px;font-weight:800}
 .act-h small{font-size:13px;font-weight:600;color:var(--muted);margin-left:8px}
-/* phone heatmap: same weeks-by-weekday grid, Jan–Jun beside Jul–Dec so the year fits one screen */
+/* phone calendars: weeks-by-weekday grid, Jan–Jun beside Jul–Dec so the year fits one screen */
 .halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:start}
 .halves .grid{grid-template-columns:24px repeat(7,minmax(0,1fr));gap:2px}
 .halves .d{height:18px;border-radius:3px}
+.halves .d.brk::after{box-shadow:inset 0 0 0 1.5px var(--brk)}
+.halves .bk{inset:0;display:flex;align-items:center;justify-content:center;font-size:11px}
+.evs{margin-top:18px}
+.evs button{display:flex;gap:10px;width:100%;min-height:44px;align-items:center;background:none;border:0;border-top:1px solid #333;padding:6px 0;text-align:left;cursor:pointer;font-size:16px;font-weight:700}
+.evs button i{width:12px;height:22px;border-radius:2px;flex:none}
+.evs button span{margin-left:auto;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
 .halves .hd{position:static;font-size:11px}
 .halves .hd.dow{padding:0 0 2px}.halves .hd.dow span{padding:0 2px}
 .halves .hd.mo{font-size:11px;padding:0;align-items:center}
@@ -244,7 +246,7 @@ details.more[open] summary{display:none}
   body{padding-bottom:calc(var(--safe-b) + 72px)}
   .bar-row .seg{position:fixed;left:0;right:0;bottom:0;border-radius:0;background:#111;border-top:1px solid #383838;padding:5px 10px calc(var(--safe-b) + 5px);gap:6px}
   .bar-row .seg button{flex:1;min-height:46px;font-size:16px}
-  .fab{bottom:calc(var(--safe-b) + 72px)}
+  .fab{top:calc(var(--safe-t) + 9px);bottom:auto;right:62px;width:42px;height:42px;font-size:28px;box-shadow:none}
   .icon-btn{width:44px;height:44px}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .tile{padding:8px 10px}.tile .v{font-size:24px}.tile .s{font-size:12px}
@@ -763,7 +765,7 @@ function gridHTML(view, land, weeks, y, todayK) {
     weeks.forEach(w => { const m = monthStarting(w, y); h += `<div class="hd mo">${m >= 0 ? MON3[m] : ''}</div>`; });
     for (let dow = 0; dow < 7; dow++) {
       h += `<div class="hd dow${dow === 0 || dow === 6 ? ' wk' : ''}">${dow % 2 ? DOW3[dow] : ''}</div>`;
-      weeks.forEach(w => { h += cell(w[dow], y, todayK, false, view); });
+      weeks.forEach(w => { h += cell(w[dow], y, todayK, view); });
     }
   } else {
     // weekday header row, then one row per week (vertical on phone)
@@ -772,7 +774,7 @@ function gridHTML(view, land, weeks, y, todayK) {
     weeks.forEach(w => {
       const m = monthStarting(w, y);
       h += `<div class="hd mo">${m >= 0 ? MON3[m] : ''}</div>`;
-      w.forEach(d => { h += cell(d, y, todayK, view === 'outlook', view); });
+      w.forEach(d => { h += cell(d, y, todayK, view); });
     });
   }
   return h + '</div>';
@@ -804,15 +806,15 @@ function render() {
   else if (dash) wrap.innerHTML = dashHTML(land, todayK);
   else if (state.view === 'activity') wrap.innerHTML = activityHTML(y, todayK) + (land
     ? sec('Workouts by day', legendHTML('activity'), gridHTML('activity', true, weeks, y, todayK))
-    : `<h2 class="act-h">Workouts by day</h2>${legendHTML('activity')}${halvesHTML(y, todayK, weeks)}`);
+    : `<h2 class="act-h">Workouts by day</h2>${legendHTML('activity')}${halvesHTML('activity', y, todayK, weeks)}`);
   else wrap.innerHTML = land
     ? sec('Outlook', `<div class="legend">${legendHTML('outlook')}</div>`, gridHTML('outlook', true, weeks, y, todayK))
-    : gridHTML('outlook', false, weeks, y, todayK);
+    : halvesHTML('outlook', y, todayK, weeks) + nextEventsHTML(y, todayK);
   document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px');
   if (fk && fin) { const n = wrap.querySelector(`[data-read="${fk}"]`); if (n) n.focus({ preventScroll: true }); }
 }
 
-function cell(dt, y, todayK, showText, view) {
+function cell(dt, y, todayK, view) {
   if (dt.getFullYear() !== y) return '<div class="d void" aria-hidden="true"></div>';
   const m = dt.getMonth(), d = dt.getDate(), dow = dt.getDay();
   const k = ymd(y, m, d);
@@ -835,11 +837,8 @@ function cell(dt, y, todayK, showText, view) {
   if (k === todayK) cls += ' today';
   if (k === state.sel) cls += ' sel';
 
-  const inner = showText
-    ? `<span class="n${d === 1 ? ' first' : ''}">${d}</span>` + (label ? `<span class="l">${esc(label)}</span>` : '')
-    : '';
   const mark = view === 'outlook' && reading(k) && isRead(k) ? '<span class="bk">✓</span>' : '';
-  return `<div class="${cls}"${style} data-k="${k}" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">${inner}${mark}</div>`;
+  return `<div class="${cls}"${style} data-k="${k}" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">${mark}</div>`;
 }
 
 function fmtMin(m) {
@@ -871,9 +870,19 @@ function yearStats(y) {
 }
 
 /** Phone: the year's weeks in two columns, split at the week July starts. */
-function halvesHTML(y, todayK, weeks) {
+function halvesHTML(view, y, todayK, weeks) {
   const cut = weeks.findIndex(w => monthStarting(w, y) === 6);
-  return `<div class="halves">${[weeks.slice(0, cut), weeks.slice(cut)].map(ws => gridHTML('activity', false, ws, y, todayK)).join('')}</div>`;
+  return `<div class="halves">${[weeks.slice(0, cut), weeks.slice(cut)].map(ws => gridHTML(view, false, ws, y, todayK)).join('')}</div>`;
+}
+
+/** Phone Outlook: names for the next events, since the squares only show colors. */
+function nextEventsHTML(y, todayK) {
+  if (y !== +todayK.slice(0, 4)) return '';
+  const all = (state.data.events || []).filter(e => e.category !== BIBLE_CAT && (e.end || e.start) >= todayK).sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+  const busy = new Set(all.filter(e => !isBreak(e.category)).map(e => e.start));
+  const list = all.filter(e => !isBreak(e.category) || !busy.has(e.start)).slice(0, 8); // a holiday and its school break show once
+  return list.length ? `<section class="evs"><h2 class="act-h" style="margin-bottom:6px">Next events</h2>${list.map(e =>
+    `<button data-open="${e.start < todayK ? todayK : e.start}"><i style="background:${isBreak(e.category) ? 'var(--brk)' : esc(catColor(e.category))}"></i>${esc(e.name || e.label)}<span>${esc(fmtRange(e))}</span></button>`).join('')}</section>` : '';
 }
 
 /* ---------- dashboard ---------- */
@@ -1167,7 +1176,6 @@ $('next').onclick = () => { state.year++; state.mon = null; closeDay(); render()
 $('refresh').onclick = () => load();
 function go(v) {
   state.view = v; closeDay(); render(); window.scrollTo(0, 0);
-  if (v === 'outlook' && !isLandscape()) { const el = document.querySelector('.d.today'); if (el) el.scrollIntoView({ block: 'center' }); }
 }
 ['dashboard', 'activity', 'outlook'].forEach(v => { $('v-' + v).onclick = () => go(v); });
 $('scrim').onclick = closeDay;
@@ -1175,6 +1183,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDay(); 
 $('wrap').addEventListener('click', e => {
   const rd = e.target.closest('[data-read]'); if (rd) return toggleRead(rd.dataset.read);
   const mo = e.target.closest('[data-mon]'); if (mo) { state.mon = +mo.dataset.mon; render(); return $('wrap').querySelector(`[data-mon="${state.mon}"]`).focus({ preventScroll: true }); }
+  const op = e.target.closest('[data-open]'); if (op) return openDay(op.dataset.open);
   const nav = e.target.closest('[data-bk]'); if (!nav) return;
   const v = nav.dataset.bk;
   if (v === 'open') { bible.open = !bible.open; return render(); }
