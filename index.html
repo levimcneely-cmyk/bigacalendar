@@ -233,14 +233,13 @@ details.more[open] summary{display:none}
 .act>*{min-width:0}.act .tiles{margin:0}
 .act-h{margin:0;font-size:22px;font-weight:800}
 .act-h small{font-size:13px;font-weight:600;color:var(--muted);margin-left:8px}
-/* phone heatmap: the whole year on one screen, tap a month for its workouts */
-.months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}
-.months button{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;background:none;border:0;padding:0;text-align:left;cursor:pointer;min-width:0}
-.months b{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
-.mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.mini i{aspect-ratio:1;border-radius:3px;background:var(--cell)}
-.mini i.h1{background:#0e4429}.mini i.h2{background:#006d32}.mini i.h3{background:#26a641}.mini i.h4{background:#39d353}
-.mini i.today{box-shadow:0 0 0 1.5px #fff}
+/* phone heatmap: same weeks-by-weekday grid, Jan–Jun beside Jul–Dec so the year fits one screen */
+.halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;align-items:start}
+.halves .grid{grid-template-columns:24px repeat(7,minmax(0,1fr));gap:2px}
+.halves .d{height:18px;border-radius:3px}
+.halves .hd{position:static;font-size:11px}
+.halves .hd.dow{padding:0 0 2px}.halves .hd.dow span{padding:0 2px}
+.halves .hd.mo{font-size:11px;padding:0;align-items:center}
 @media (max-width:899px){
   body{padding-bottom:calc(var(--safe-b) + 72px)}
   .bar-row .seg{position:fixed;left:0;right:0;bottom:0;border-radius:0;background:#111;border-top:1px solid #383838;padding:5px 10px calc(var(--safe-b) + 5px);gap:6px}
@@ -773,7 +772,7 @@ function gridHTML(view, land, weeks, y, todayK) {
     weeks.forEach(w => {
       const m = monthStarting(w, y);
       h += `<div class="hd mo">${m >= 0 ? MON3[m] : ''}</div>`;
-      w.forEach(d => { h += cell(d, y, todayK, true, view); });
+      w.forEach(d => { h += cell(d, y, todayK, view === 'outlook', view); });
     });
   }
   return h + '</div>';
@@ -805,7 +804,7 @@ function render() {
   else if (dash) wrap.innerHTML = dashHTML(land, todayK);
   else if (state.view === 'activity') wrap.innerHTML = activityHTML(y, todayK) + (land
     ? sec('Workouts by day', legendHTML('activity'), gridHTML('activity', true, weeks, y, todayK))
-    : `<h2 class="act-h">Workouts by day</h2>${legendHTML('activity')}${miniHTML(y, todayK)}`);
+    : `<h2 class="act-h">Workouts by day</h2>${legendHTML('activity')}${halvesHTML(y, todayK, weeks)}`);
   else wrap.innerHTML = land
     ? sec('Outlook', `<div class="legend">${legendHTML('outlook')}</div>`, gridHTML('outlook', true, weeks, y, todayK))
     : gridHTML('outlook', false, weeks, y, todayK);
@@ -871,29 +870,10 @@ function yearStats(y) {
   return s;
 }
 
-/* ---------- phone heatmap ---------- */
-function miniHTML(y, todayK) {
-  return '<div class="months" style="margin-top:12px">' + MON3.map((n, m) => {
-    let c = '<i style="visibility:hidden"></i>'.repeat(new Date(y, m, 1).getDay()), days = 0;
-    for (let d = 1, N = new Date(y, m + 1, 0).getDate(); d <= N; d++) {
-      const k = ymd(y, m, d), o = I.idx[k], lv = o ? heatLevel(o) : 0;
-      if (lv) days++;
-      c += `<i class="${lv ? 'h' + lv : ''}${k === todayK ? ' today' : ''}"></i>`;
-    }
-    return `<button data-month="${m}" aria-label="${n}, ${days} active ${days === 1 ? 'day' : 'days'}. Show workouts"><b>${n}</b><span class="mini" aria-hidden="true">${c}</span></button>`;
-  }).join('') + '</div>';
-}
-
-function openMonth(m) {
-  const pre = `${state.year}-${pad(m + 1)}-`;
-  const ws = (state.data.workouts || []).filter(w => String(w.date).startsWith(pre)).sort((a, b) => a.date < b.date ? 1 : -1);
-  $('sheet-body').innerHTML = `<h2 id="sheet-title">${new Date(state.year, m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>` +
-    (ws.length ? ws.map(w => {
-      const d = parseYmd(w.date);
-      return `<div class="item"><div class="sw" style="background:${esc(catColor(w.type))}"></div><div><div class="item-t">${esc(w.name || w.type)}</div>
-        <div class="item-s">${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()} · ${esc([w.type, Number(w.mi) ? num1(+w.mi) + ' mi' : '', Number(w.min) ? fmtMin(Math.round(w.min)) : ''].filter(Boolean).join(', '))}</div></div></div>`;
-    }).join('') : '<p class="empty">No workouts logged.</p>');
-  $('scrim').classList.add('on'); $('sheet').classList.add('on'); $('sheet').scrollTop = 0;
+/** Phone: the year's weeks in two columns, split at the week July starts. */
+function halvesHTML(y, todayK, weeks) {
+  const cut = weeks.findIndex(w => monthStarting(w, y) === 6);
+  return `<div class="halves">${[weeks.slice(0, cut), weeks.slice(cut)].map(ws => gridHTML('activity', false, ws, y, todayK)).join('')}</div>`;
 }
 
 /* ---------- dashboard ---------- */
@@ -1194,7 +1174,6 @@ $('scrim').onclick = closeDay;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDay(); });
 $('wrap').addEventListener('click', e => {
   const rd = e.target.closest('[data-read]'); if (rd) return toggleRead(rd.dataset.read);
-  const mm = e.target.closest('[data-month]'); if (mm) return openMonth(+mm.dataset.month);
   const mo = e.target.closest('[data-mon]'); if (mo) { state.mon = +mo.dataset.mon; render(); return $('wrap').querySelector(`[data-mon="${state.mon}"]`).focus({ preventScroll: true }); }
   const nav = e.target.closest('[data-bk]'); if (!nav) return;
   const v = nav.dataset.bk;
