@@ -199,6 +199,44 @@ button.rd{cursor:pointer}
 .bible-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid #383838}
 .lnk{background:none;border:0;min-height:44px;padding:0;font-size:14px;font-weight:700;color:#FFC000;cursor:pointer}
 .d .bk{position:absolute;top:2px;right:3px;font-size:10px;font-weight:800;line-height:1;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.8)}
+.rd .moved{color:#FFC000}
+div.rd .tx{font-weight:500;color:var(--muted)}
+/* ---------- dashboard ---------- */
+.dash{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);grid-template-areas:"goal" "work" "bible" "mon" "next"}
+.dash.past{grid-template-areas:"goal" "mon"}
+.landscape .dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"goal goal" "work bible" "mon next";max-width:1180px;margin:0 auto}
+.landscape .dash.past{grid-template-areas:"goal goal" "mon mon"}
+.dash .bible,.landscape .dash .bible{grid-area:bible;margin:0;max-width:none}
+.goals{grid-area:goal;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.goal .v{font-size:38px;font-weight:800;line-height:1.05}
+.goal .v small{font-size:17px;font-weight:600;color:var(--muted)}
+.track{position:relative;height:12px;border-radius:6px;background:#111;margin:10px 0 8px}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#39d353}
+.track u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff}
+.card.work{grid-area:work}.card.mon{grid-area:mon}.card.next{grid-area:next}
+.card.work .call{font-size:20px;margin:0 0 8px}
+.card.work .pill{margin-left:8px}
+.card.work p b{color:var(--ink)}
+.goals .warn{grid-column:1/-1;margin:0;font-size:14px;color:#FFC000}
+.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:150px;position:relative;margin-top:22px}
+.bars button{background:none;border:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;height:100%}
+.bars button span{position:relative;z-index:1;background:var(--cell);font-size:11px;font-weight:600;color:var(--muted);line-height:1.3}
+.bars button i{width:100%;max-width:24px;flex:none}
+.bars button i.b{background:#3987e5}.bars button i.r{background:#d95926}
+.bars button i.b+i.r{margin-top:2px}
+.bars button i:first-of-type{border-radius:4px 4px 0 0}
+.bars button[aria-pressed="true"] span{color:var(--ink)}
+.bars .goal-ln{position:absolute;left:0;right:0;border-top:1px dashed #a3a3a3;pointer-events:none}
+.axis{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;font-size:11px;font-weight:600;color:var(--muted);text-align:center;border-top:1px solid #555;padding-top:3px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.keys i.ln{height:0;width:14px;border-top:1px dashed #a3a3a3;border-radius:0;vertical-align:4px}
+.seg button{min-height:32px}
+@media (max-width:899px){
+  .bar-row{flex-wrap:wrap}
+  .bar-row .seg{order:3;flex:1 0 100%}
+  .bar-row .seg button{flex:1;min-height:38px}
+}
 @media (prefers-reduced-motion: reduce){.sheet,.scrim{transition:none}}
 </style>
 </head>
@@ -212,6 +250,7 @@ button.rd{cursor:pointer}
       <button class="icon-btn" id="next" aria-label="Next year">›</button>
     </div>
     <div class="seg" role="group" aria-label="View">
+      <button id="v-dashboard" aria-pressed="false">Dashboard</button>
       <button id="v-activity" aria-pressed="true">Activity</button>
       <button id="v-outlook" aria-pressed="false">Outlook</button>
     </div>
@@ -319,6 +358,79 @@ const BIBLE_PLAN = [
   ["Jude",[1],[3]],
   ["Revelation",[2,6,10,13,16,19,22],[6,8,7,7,6,8,8]]
 ];
+/* Words in each chapter, same book order as BIBLE_PLAN. Used to rebalance days after a miss. */
+const BIBLE_WORDS = [
+  [739,607,664,617,497,500,493,510,604,430,616,475,427,578,427,390,591,823,1007,470,708,547,442,1661,623,826,1131,555,766,952,1319,725,461,674,581,758,862,759,563,495,1282,937,885,792,681,639,869,606,688,627],
+  [392,591,690,803,557,641,630,886,894,795,285,1309,618,803,646,931,420,668,664,559,853,746,803,456,748,711,478,1009,1152,801,403,990,642,954,714,755,566,690,945,735],
+  [475,439,455,1034,613,786,928,925,588,618,926,248,1553,1470,847,1032,462,646,831,748,519,809,1166,497,1343,1187,866],
+  [1023,526,1033,1091,823,687,1779,635,618,742,958,361,652,1131,968,1218,275,972,665,721,834,1086,689,581,388,1144,523,721,899,418,945,915,853,462,853,349],
+  [1154,964,776,1376,837,614,783,531,902,576,850,931,536,627,641,652,625,533,570,546,637,816,552,598,476,602,564,1825,773,597,948,1219,738,317],
+  [526,705,464,605,451,813,876,1074,688,1182,625,431,778,433,812,235,533,656,754,261,755,1118,496,956],
+  [840,645,753,659,676,1157,842,897,1444,391,1063,363,703,647,586,1043,356,889,942,1165,645],
+  [578,707,479,609],
+  [735,1066,515,646,377,681,476,498,888,762,439,742,620,1479,889,631,1534,728,656,1147,444,705,749,614,1206,776,352,694,384,774,320],
+  [635,768,1046,404,587,646,817,400,358,537,728,919,1044,1007,1006,670,841,1000,1341,753,716,842,813,788],
+  [1360,1339,785,626,469,865,1213,1978,748,740,1203,933,1072,919,911,968,652,1288,680,1315,801,1384],
+  [623,820,793,1265,920,971,768,894,1121,1082,665,620,760,835,1007,612,1145,1106,1038,625,713,652,1326,521,846],
+  [603,804,324,761,593,1156,677,440,837,333,897,822,367,329,638,789,746,368,543,252,851,583,633,481,497,704,746,750,890],
+  [459,548,425,495,423,1306,698,474,806,503,433,444,595,435,482,450,392,946,346,1077,586,434,706,870,865,646,228,804,1066,817,686,1020,728,1129,835,705],
+  [312,768,484,668,513,709,776,861,571,812],
+  [347,657,864,620,566,539,932,617,1231,617,679,873,933],
+  [630,750,512,471,427,422,321,595,884,87],
+  [562,354,403,319,403,424,372,309,532,365,304,357,378,382,515,343,239,291,423,443,503,427,257,432,83,188,357,406,372,484,649,361,507,554,252,460,381,609,454,330,451,372],
+  [123,177,126,149,237,163,297,169,341,328,131,137,108,141,95,197,291,860,265,160,218,553,120,176,330,169,307,201,172,211,477,224,321,338,489,223,649,321,282,383,226,266,122,433,317,196,143,214,314,372,327,194,147,126,386,237,229,201,345,225,141,228,201,167,240,308,114,640,617,98,438,353,383,372,190,188,313,1089,258,327,276,116,245,245,200,296,123,305,802,297,268,230,92,319,191,223,174,165,152,87,176,449,338,555,578,699,637,201,500,138,159,162,117,97,256,271,28,453,2291,97,106,134,82,118,97,99,107,98,125,122,67,281,66,48,311,303,146,168,394,235,213,149,237,277,332,159,276,190,131,70],
+  [495,295,508,401,343,516,380,502,279,498,483,432,371,536,502,515,433,364,463,451,471,471,539,531,501,438,447,478,412,610,455],
+  [343,654,468,354,506,288,582,484,519,372,262,333],
+  [313,330,260,370,364,277,273,348],
+  [722,511,477,179,781,341,625,501,556,794,467,132,504,782,214,357,359,230,642,163,384,603,435,470,327,493,339,729,638,931,305,391,533,474,251,640,1038,548,246,753,748,665,694,854,753,339,420,599,798,360,720,377,382,469,362,339,551,488,556,623,357,339,495,295,749,773],
+  [484,995,752,805,831,776,947,651,735,649,703,517,698,647,644,659,799,608,529,543,448,812,1167,323,1052,741,681,514,920,661,1183,1336,787,734,640,1001,556,895,511,627,554,682,420,1113,146,770,203,1071,1089,1358,1705,883],
+  [722,835,824,558,277],
+  [727,254,760,479,563,421,721,595,359,569,669,749,682,705,197,1640,729,847,331,1525,865,758,1192,706,476,629,761,741,651,675,592,982,1052,852,375,1120,836,695,847,1340,734,507,829,926,816,833,671,921],
+  [510,1363,861,1236,924,813,896,783,888,591,1367,372],
+  [321,628,143,441,346,244,376,307,444,424,300,294,394,227],
+  [490,853,508],
+  [412,410,370,383,630,351,436,383,491],
+  [614],
+  [491,200,239,295],
+  [420,360,318,441,394,409,544],
+  [379,320,444],
+  [395,526,427],
+  [512,431,555],
+  [427,617],
+  [575,298,284,308,286,374,346,646,495,349,461,424,293,656],
+  [478,536,521,174],
+  [515,572,375,490,997,749,584,697,783,848,643,1060,1244,678,720,634,578,789,655,698,1069,779,790,1018,985,1551,1294,398],
+  [850,623,606,824,862,1188,723,801,1028,1098,697,965,738,1491,880,449],
+  [1456,1032,816,932,871,1114,1114,1330,1325,926,1229,1310,799,775,688,726,700,835,950,901,741,1324,1018,967],
+  [939,477,732,1022,950,1429,994,1257,830,828,1101,1089,803,732,590,779,625,875,998,703,665],
+  [605,929,592,781,967,346,1354,800,949,1000,600,609,1173,589,840,914,821,650,912,833,970,684,814,585,685,760,969,733],
+  [706,598,553,554,509,512,639,902,705,454,759,407,352,528,720,500],
+  [618,352,438,503,319,451,967,291,659,642,702,605,269,822,1160,449],
+  [603,374,372,418,480,335,440,548,371,420,727,579,328],
+  [467,551,607,644,458,354],
+  [473,458,411,625,540,495],
+  [652,582,473,450],
+  [626,520,456,369],
+  [234,481,306,409,421],
+  [293,386,363],
+  [436,258,333,315,510,473],
+  [406,504,302,431],
+  [338,270,308],
+  [451],
+  [316,429,371,415,293,418,572,371,712,782,899,665,518],
+  [533,512,374,371,449],
+  [570,547,513,439,297],
+  [491,581,458],
+  [252,728,551,486,481],
+  [293],
+  [309],
+  [604],
+  [535,774,638,315,411,492,441,363,512,336,545,497,508,613,225,530,523,724,593,459,680,559]
+];
+/* Catching up never pushes a day past this many minutes. Past that, it spills into the next week. */
+const BIBLE_CAP = 45;
+/* Yearly goals: ride and run the year in miles (2,027 in 2027), plus active days. */
+const GOALS = y => ({ miles: y, days: 200 });
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const DOW3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DOW2 = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -371,9 +483,9 @@ function build() {
     cats[name.toLowerCase()] = { name, color: String(c.Color || '#888'), order: +c.Order || 99, group: String(c.Group || 'Event') };
   });
   const day = k => idx[k] || (idx[k] = { ev: [], brk: [], wo: [] });
-  bible.saved = {};
+  bible.saved = {}; bible.plan = null;
   (state.data.events || []).forEach(e => {
-    if (e.category === BIBLE_CAT) { (bible.saved[e.start] || (bible.saved[e.start] = [])).push(e.id); return; }
+    if (e.category === BIBLE_CAT) { (bible.saved[e.start] || (bible.saved[e.start] = [])).push({ id: e.id, name: e.name }); return; }
     const d = parseYmd(e.start), end = parseYmd(e.end || e.start);
     for (let g = 0; d <= end && g < 400; g++) {
       const o = day(ymd(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -405,38 +517,139 @@ const keyOf = d => ymd(d.getFullYear(), d.getMonth(), d.getDate());
 const bibleOffset = k => Math.round((Date.parse(k) - Date.parse(BIBLE_START)) / 864e5);
 function bibleDate(w, i) { const d = parseYmd(BIBLE_START); d.setDate(d.getDate() + w * 7 + i); return keyOf(d); }
 
-/** Reading for a date, or null when the plan has nothing that day. */
-function reading(k) {
-  const n = bibleOffset(k), w = Math.floor(n / 7), i = ((n % 7) + 7) % 7;
-  if (n < 0 || w >= BIBLE_PLAN.length) return null;
-  const [book, ends, mins] = BIBLE_PLAN[w];
-  if (i >= ends.length) return null;
-  const a = i ? ends[i - 1] + 1 : 1, b = ends[i];
-  const name = book === 'Psalms' && a === b ? 'Psalm' : book;
-  return { text: `${name} ${a === b ? a : a + '–' + b}`, chapters: b - a + 1, min: mins[i] };
+const WPM = 225;
+const CH = [], CH_AT = {}; // every chapter in reading order, and where each book starts
+BIBLE_PLAN.forEach(([name], b) => { CH_AT[name] = CH.length; BIBLE_WORDS[b].forEach((w, i) => CH.push({ b, c: i + 1, w })); });
+const wordsIn = list => list.reduce((s, x) => s + CH[x].w, 0);
+
+/** [0,1,2] -> "Genesis 1–3". A day can hold more than one book: "Ruth 4, 1 Samuel 1–5". */
+function chText(list) {
+  const runs = [];
+  list.forEach(x => {
+    const r = runs[runs.length - 1];
+    if (r && x === r[1] + 1 && CH[x].b === CH[r[0]].b) r[1] = x; else runs.push([x, x]);
+  });
+  return runs.map(([a, b]) => {
+    const book = BIBLE_PLAN[CH[a].b][0];
+    return `${book === 'Psalms' && a === b ? 'Psalm' : book} ${CH[a].c}${a === b ? '' : '–' + CH[b].c}`;
+  }).join(', ');
 }
-const isRead = k => k in bible.pending ? bible.pending[k] : !!(bible.saved[k] || []).length;
+function chParse(text) {
+  const out = [];
+  String(text || '').split(',').forEach(s => {
+    const m = s.trim().match(/^(.+?) (\d+)(?:\s*[–-]\s*(\d+))?$/); if (!m) return;
+    const at = CH_AT[m[1] === 'Psalm' ? 'Psalms' : m[1]]; if (at == null) return;
+    for (let c = +m[2]; c <= +(m[3] || m[2]); c++) if (CH[at + c - 1]) out.push(at + c - 1);
+  });
+  return out;
+}
+/** The original, never-missed-a-day reading for a date. */
+function baseDay(k) {
+  const n = bibleOffset(k), w = Math.floor(n / 7), i = ((n % 7) + 7) % 7;
+  if (n < 0 || w >= BIBLE_PLAN.length || i >= BIBLE_PLAN[w][1].length) return [];
+  const [book, ends] = BIBLE_PLAN[w], out = [];
+  for (let c = i ? ends[i - 1] + 1 : 1; c <= ends[i]; c++) out.push(CH_AT[book] + c - 1);
+  return out;
+}
+const isRead = k => k in bible.pending ? !!bible.pending[k] : !!(bible.saved[k] || []).length;
+function readOn(k) {
+  const names = k in bible.pending ? [bible.pending[k]] : (bible.saved[k] || []).map(e => e.name);
+  const got = names.flatMap(chParse);
+  return got.length ? [...new Set(got)].sort((a, b) => a - b) : baseDay(k);
+}
+
+/** Split chapters, in order, into at most n days of about equal reading time. Chapters stay whole. */
+function spread(list, n) {
+  const N = list.length, D = Math.min(n, N), out = [];
+  if (!D) return out;
+  const pre = [0]; list.forEach(x => pre.push(pre[pre.length - 1] + CH[x].w));
+  if (N > 250) { // long backlog: aim each day at the average of what is left
+    for (let d = 0, i = 0; d < D; d++) {
+      const left = D - d, goal = pre[i] + (pre[N] - pre[i]) / left; let j = i + 1;
+      while (j < N - left + 1 && Math.abs(pre[j + 1] - goal) < Math.abs(pre[j] - goal)) j++;
+      if (left === 1) j = N;
+      out.push(list.slice(i, j)); i = j;
+    }
+    return out;
+  }
+  let best = Array(N + 1).fill(Infinity); best[0] = 0; const from = [];
+  for (let d = 1; d <= D; d++) {
+    const nx = Array(N + 1).fill(Infinity), fr = [];
+    for (let i = d; i <= N; i++) for (let j = d - 1; j < i; j++) {
+      const v = best[j] + (pre[i] - pre[j]) ** 2; if (v < nx[i]) { nx[i] = v; fr[i] = j; }
+    }
+    best = nx; from.push(fr);
+  }
+  for (let d = D, i = N; d > 0; d--) { const j = from[d - 1][i]; out.unshift(list.slice(j, i)); i = j; }
+  return out;
+}
+
+/** Reading from a date on: this week's book plus anything missed, over the days left this week.
+    If that is more than BIBLE_CAP minutes a day, it reaches into the following weeks. */
+function allocate(start, done, skip) {
+  const w0 = Math.max(0, Math.floor(bibleOffset(start) / 7));
+  for (let w = w0; ; w++) {
+    const days = [];
+    for (let i = w0 * 7; i < (w + 1) * 7; i++) { const k = bibleDate(0, i); if (k >= start && !skip(k)) days.push(k); }
+    const due = []; CH.forEach((c, x) => { if (c.b <= w && !done.has(x)) due.push(x); });
+    if (!due.length && days.length) return { days: {}, end: bibleDate(w, 6) };
+    if (!days.length || wordsIn(due) / days.length > BIBLE_CAP * WPM) continue;
+    const out = {}; spread(due, days.length).forEach((c, i) => { out[days[i]] = c; });
+    return { days: out, end: bibleDate(w, 6) };
+  }
+}
+
+/** Date -> { text, min, chapters, state }. state: read, todo, missed (still unread), caught (missed, then read). */
+function biblePlan() {
+  const today = keyOf(new Date());
+  if (bible.plan && bible.plan.today === today) return bible.plan;
+  const map = {}, all = new Set(), dates = new Set(Object.keys(bible.saved).concat(Object.keys(bible.pending)).filter(isRead));
+  dates.forEach(k => readOn(k).forEach(x => all.add(x)));
+  const entry = (k, list, state) => {
+    if (list.length) map[k] = { text: chText(list), min: Math.max(1, Math.round(wordsIn(list) / WPM)), chapters: list.length, state };
+  };
+  const from = today < BIBLE_START ? BIBLE_START : today;
+  const now = allocate(from, all, isRead), wk = bibleDate(Math.floor(bibleOffset(from) / 7), 0);
+  let behind = 0, last = '';
+  for (let i = 0; i < BIBLE_PLAN.length * 7; i++) {
+    const k = bibleDate(0, i), base = baseDay(k);
+    if (k < today) behind += base.filter(x => !all.has(x)).length;
+    if (isRead(k)) continue;
+    if (k >= from) { if (k > now.end) entry(k, base.filter(x => !all.has(x)), 'todo'); continue; }
+    let list = base;
+    if (k >= wk) { // earlier this week: what the plan asked for that morning
+      const before = new Set(); dates.forEach(d => { if (d < k) readOn(d).forEach(x => before.add(x)); });
+      list = allocate(k, before, () => false).days[k] || [];
+    }
+    const left = list.filter(x => !all.has(x));
+    if (list.length) entry(k, left.length ? left : list, left.length ? 'missed' : 'caught');
+  }
+  Object.keys(now.days).forEach(k => {
+    entry(k, now.days[k], 'todo');
+    if (now.days[k].some(x => CH[x].b * 7 <= bibleOffset(today)) && k > last) last = k;
+  });
+  dates.forEach(k => entry(k, readOn(k), 'read'));
+  return (bible.plan = { today, map, read: all.size, behind, by: last });
+}
+const reading = k => biblePlan().map[k] || null;
 
 function readBtn(k, dateLabel, cls) {
-  const r = reading(k);
-  return `<button class="rd ${cls || ''}" data-read="${k}" aria-pressed="${isRead(k)}" aria-label="${esc(dateLabel + ', ' + r.text)}, read">
-    <span class="dt">${esc(dateLabel)}</span><span class="tx">${esc(r.text)}</span><span class="mn">${r.min} min</span><span class="ck" aria-hidden="true">✓</span></button>`;
+  const r = reading(k), lab = `<span class="dt">${esc(dateLabel)}</span>`;
+  if (r.state === 'caught') return `<div class="rd ${cls || ''}">${lab}<span class="tx">${esc(r.text)}</span><span class="mn">Caught up</span></div>`;
+  return `<button class="rd ${cls || ''}" data-read="${k}" aria-pressed="${isRead(k)}" aria-label="${esc(dateLabel + ', ' + r.text + (r.state === 'missed' ? ', missed and moved ahead' : ''))}, read">
+    ${lab}<span class="tx">${esc(r.text)}</span><span class="mn${r.state === 'missed' ? ' moved' : ''}">${r.state === 'missed' ? 'Moved' : r.min + ' min'}</span><span class="ck" aria-hidden="true">✓</span></button>`;
 }
 
-function bibleHTML(land) {
+function bibleHTML(land, dash) {
   if (!state.data) return '';
   const todayK = keyOf(new Date()), last = BIBLE_PLAN.length - 1;
   const cur = Math.max(0, Math.min(last, Math.floor(bibleOffset(todayK) / 7)));
   const w = bible.week == null ? cur : bible.week;
-  let chapters = 0, late = 0;
-  for (let x = 0; x <= last; x++) BIBLE_PLAN[x][1].forEach((_, i) => {
-    const k = bibleDate(x, i);
-    if (isRead(k)) chapters += reading(k).chapters; else if (k < todayK) late++;
-  });
+  const plan = biblePlan(), shortDay = k => { const d = parseYmd(k); return `${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`; };
   const before = todayK < BIBLE_START;
   const note = bible.err ? `<span class="late">${esc(bible.err)}</span>`
     : before ? `Starts ${parseYmd(BIBLE_START).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`
-    : late ? `<span class="late">${late} ${late === 1 ? 'reading' : 'readings'} to catch up</span>` : 'All caught up';
+    : plan.behind ? `<span class="late">${plan.behind} missed ${plan.behind === 1 ? 'chapter' : 'chapters'} moved ahead.${plan.by ? ` Caught up by ${shortDay(plan.by)}.` : ''}</span>` : 'On track.';
   let rows = '';
   for (let i = 0; i < 7; i++) {
     const k = bibleDate(w, i), d = parseYmd(k), lab = `${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`;
@@ -449,13 +662,15 @@ function bibleHTML(land) {
       <button class="icon-btn" data-bk="${w + 1}" aria-label="Next book"${w === last ? ' disabled' : ''}>›</button></div>
     <div class="sub">Bible reading, week ${w + 1} of ${BIBLE_PLAN.length}. ${note}</div>
     <ul class="bible-days">${rows}</ul>
-    <div class="bible-foot"><span class="sub">${chapters.toLocaleString()} of 1,189 chapters read</span>
+    <div class="bible-foot"><span class="sub">${plan.read.toLocaleString()} of 1,189 chapters read</span>
       ${w !== cur ? '<button class="lnk" data-bk="now">This week</button>'
-        : !land && state.year === new Date().getFullYear() ? '<button class="lnk" data-bk="jump">Go to today</button>' : ''}</div></section>`;
+        : !land && !dash && state.year === new Date().getFullYear() ? '<button class="lnk" data-bk="jump">Go to today</button>' : ''}</div></section>`;
 }
 
 function toggleRead(k) {
-  bible.pending[k] = !isRead(k);
+  const r = reading(k); if (!r) return;
+  bible.pending[k] = isRead(k) ? false : r.text; // the text records which chapters were read
+  bible.plan = null;
   lsSet('ao_bible', JSON.stringify(bible.pending));
   render(); bibleFlush();
 }
@@ -467,11 +682,11 @@ async function bibleFlush() {
   const had = bible.err; let k;
   try {
     while ((k = Object.keys(bible.pending)[0])) {
-      const want = bible.pending[k], ids = (bible.saved[k] || []).slice(), r = reading(k);
-      if (want && !ids.length && r) {
-        const j = await post({ action: 'add', event: { label: 'Bible', name: r.text, category: BIBLE_CAT, start: k, end: '', race: false } });
+      const want = bible.pending[k], ids = (bible.saved[k] || []).map(e => e.id), name = want && chText(readOn(k));
+      if (want && !ids.length && name) {
+        const j = await post({ action: 'add', event: { label: 'Bible', name, category: BIBLE_CAT, start: k, end: '', race: false } });
         bible.seq++;
-        state.data.events = (state.data.events || []).concat({ id: j.id, label: 'Bible', name: r.text, category: BIBLE_CAT, start: k, end: k });
+        state.data.events = (state.data.events || []).concat({ id: j.id, label: 'Bible', name, category: BIBLE_CAT, start: k, end: k });
       } else if (!want) {
         for (const id of ids) {
           try { await post({ action: 'cancel', id }); } catch (x) { if (x.message !== 'event not found') throw x; }
@@ -548,6 +763,7 @@ function render() {
   const act = document.activeElement, fk = act && act.dataset ? act.dataset.read : null, fin = act && act.closest && act.closest('#wrap');
   $('yr').textContent = state.year;
   $('v-outlook').setAttribute('aria-pressed', state.view === 'outlook');
+  $('v-dashboard').setAttribute('aria-pressed', state.view === 'dashboard');
   $('v-activity').setAttribute('aria-pressed', state.view === 'activity');
 
   const land = isLandscape();
@@ -559,7 +775,10 @@ function render() {
   const wrap = $('wrap');
   wrap.className = 'wrap ' + (land ? 'landscape' : 'portrait');
 
-  if (land) {
+  if (state.view === 'dashboard') {
+    $('legend').innerHTML = ''; $('summary').innerHTML = '';
+    wrap.innerHTML = dashHTML(land, y, todayK);
+  } else if (land) {
     // desktop: same toggle as phone; Activity = coach analytics on top, then the grid
     $('legend').innerHTML = ''; $('summary').innerHTML = '';
     wrap.innerHTML = state.view === 'activity'
@@ -634,6 +853,95 @@ function summaryHTML() {
   });
   const n = x => Math.round(x).toLocaleString();
   return `Bike miles <b>${n(mi.Bike)}</b>&ensp;Run miles <b>${n(mi.Run)}</b>&ensp;Active days <b>${days.size}</b>`;
+}
+
+/* ---------- dashboard ---------- */
+function dashHTML(land, y, todayK) {
+  if (!state.data) return '';
+  const thisYear = y === +todayK.slice(0, 4);
+  return `<div class="dash${thisYear ? '' : ' past'}">` + goalsHTML(y, todayK) +
+    (thisYear ? workoutHTML(todayK) + bibleHTML(land, true) : '') + monthsHTML(y, todayK) + (thisYear ? aheadHTML(todayK) : '') + '</div>';
+}
+
+const dayNo = k => Math.round(Date.parse(k) / 864e5);
+const num0 = x => Math.round(x).toLocaleString();
+const num1 = x => (Math.round(x * 10) / 10).toLocaleString();
+
+function goalsHTML(y, todayK) {
+  const g = GOALS(y), jan1 = dayNo(y + '-01-01'), len = dayNo((y + 1) + '-01-01') - jan1;
+  const gone = Math.max(0, Math.min(len, dayNo(todayK) - jan1)); // full days finished; today doesn't count against you
+  const left = len - gone;
+  const days = new Set(); let bike = 0, run = 0, last = '';
+  (state.data.workouts || []).forEach(w => {
+    const k = String(w.date); if (k > last) last = k;
+    if (!k.startsWith(y + '-')) return;
+    days.add(k);
+    if (w.type === 'Bike') bike += Number(w.mi) || 0; else if (w.type === 'Run') run += Number(w.mi) || 0;
+  });
+  const card = (title, have, goal, unit, extra, tol) => {
+    const pace = goal * gone / len, d = have - pace, rest = goal - have;
+    const pos = have >= goal ? 'Goal hit'
+      : !left ? `Finished ${num0(rest)} ${unit} short`
+      : !gone ? (have ? 'Under way' : 'Starts today')
+      : Math.abs(d) < tol ? 'Right on pace'
+      : `<span class="${d > 0 ? 'up' : 'dn'}">${num0(Math.abs(d))} ${unit} ${d > 0 ? 'ahead of' : 'behind'} pace</span>`;
+    const need = have >= goal || !left ? '' : ` Needs ${num1(rest / left * 7)} ${unit} a week.`;
+    return `<div class="card goal"><h3>${title}</h3><div class="v">${num0(have)}<small> of ${goal.toLocaleString()}</small></div>
+      <div class="track" role="img" aria-label="${num0(have / goal * 100)}% of goal, pace is ${num0(gone / len * 100)}%"><i style="width:${Math.min(100, have / goal * 100).toFixed(2)}%"></i>${gone && left ? `<u style="left:${(gone / len * 100).toFixed(2)}%"></u>` : ''}</div>
+      <p>${pos}.${need}</p><p class="sub">${extra}</p></div>`;
+  };
+  const stale = y === +todayK.slice(0, 4) && last && dayNo(todayK) - dayNo(last) > 7;
+  return `<section class="goals" aria-label="Yearly goals">` +
+    card('Bike + run miles', bike + run, g.miles, 'mi', `Bike ${num0(bike)}, run ${num0(run)}`, 1) +
+    card('Active days', days.size, g.days, 'days', `${left ? `${left} days left in ${y}` : `${y} is done`}`, 0.5) +
+    (stale ? `<p class="warn">Last workout received: ${parseYmd(last).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}. If you've trained since, sync your watch in the COROS app so it counts.</p>` : '') + '</section>';
+}
+
+function workoutHTML(todayK) {
+  const c = state.data.coach, t = (c && !c.error && c.today) || {}, o = ((c && c.oura) || [])[0] || {};
+  const fresh = String(t.Updated || '').startsWith(todayK), st = String(t.Status || '').toLowerCase();
+  const wo = (I.idx[todayK] || { wo: [] }).wo;
+  const done = wo.map(w => [w.type, Number(w.mi) ? num1(+w.mi) + ' mi' : '', Number(w.min) ? Math.round(w.min) + ' min' : ''].filter(Boolean).join(', ')).join(' + ');
+  let h = '<section class="card work" aria-label="Workout of the day">';
+  if (!fresh) return h + `<h3>Workout of the day</h3>${done ? `<p><b>Done:</b> ${esc(done)}</p>` : ''}<p>Today's plan isn't in yet. It lands after the 7:20 AM coach run.</p></section>`;
+  const pill = st[0] === 'g' ? 'g' : st[0] === 'y' ? 'y' : st[0] === 'r' ? 'r' : 'n';
+  h += `<h3>Workout of the day<span class="pill ${pill}">${esc(t.Status)}</span></h3><p class="call">${esc(t.Workout || t.Call)}</p>`;
+  if (done) h += `<p class="up"><b class="up">✓ Done:</b> ${esc(done)}</p>`;
+  const line = (k, v) => v ? `<p><b>${k}:</b> ${esc(v)}</p>` : '';
+  h += line('Plan', t.Details) + line('Strength', t.Strength) + line('Weather', t.Weather);
+  if (o.Date === todayK) h += line('Recovery', `readiness ${o.Readiness || '–'}, sleep ${o['Sleep (h)'] || '–'} h, HRV ${o['Avg HRV (ms)'] || '–'} ms, lowest HR ${o['Lowest HR'] || '–'}`);
+  const ch = ((c && c.log) || []).filter(r => String(r['Run At'] || '').startsWith(todayK));
+  h += line('Changed today', ch.map(r => `${r.Workout} (${r.Action})`).join('; '));
+  h += `<p class="sub" style="margin-top:8px">${/^prov/i.test(t.Basis || '') ? 'Provisional until Oura syncs. ' : ''}Why: ${esc(t.Reason)}</p>`;
+  return h + '</section>';
+}
+
+function aheadHTML(todayK) {
+  const t = ((state.data.coach || {}).today) || {};
+  if (!String(t.Updated || '').startsWith(todayK)) return '';
+  const rows = String(t['Next 7 Days'] || '').split(/\n+/).filter(Boolean).slice(1).map(l => {
+    const [d, ...r] = l.trim().split(' · '); return `<li><b>${esc(d)}</b><span>${esc(r.join(' · '))}</span></li>`;
+  }).join('');
+  return rows || t['Heads Up'] ? `<section class="card next"><h3>Coming up</h3><ul>${rows}</ul>${t['Heads Up'] ? `<p><b>Heads-up:</b> ${esc(t['Heads Up'])}</p>` : ''}</section>` : '';
+}
+
+function monthsHTML(y, todayK) {
+  const m = MON3.map(() => ({ b: 0, r: 0, d: new Set() }));
+  (state.data.workouts || []).forEach(w => {
+    if (!String(w.date).startsWith(y + '-')) return;
+    const x = m[+String(w.date).slice(5, 7) - 1]; x.d.add(w.date);
+    if (w.type === 'Bike') x.b += Number(w.mi) || 0; else if (w.type === 'Run') x.r += Number(w.mi) || 0;
+  });
+  const goal = GOALS(y).miles / 12, top = Math.max(goal * 1.15, ...m.map(x => x.b + x.r)), H = 134;
+  const sel = state.mon != null ? state.mon : y === +todayK.slice(0, 4) ? +todayK.slice(5, 7) - 1 : 11;
+  const say = i => `${MON3[i]}: ${num0(m[i].b + m[i].r)} mi (bike ${num0(m[i].b)}, run ${num0(m[i].r)}), ${m[i].d.size} active ${m[i].d.size === 1 ? 'day' : 'days'}`;
+  const px = v => v ? Math.max(3, v / top * H).toFixed(1) : 0;
+  return `<section class="card mon"><h3>Miles by month</h3>
+    <div class="keys"><span><i style="background:#3987e5"></i>Bike</span><span><i style="background:#d95926"></i>Run</span><span><i class="ln"></i>${num0(goal)} mi a month hits the goal</span></div>
+    <div class="bars"><div class="goal-ln" style="bottom:${(goal / top * H).toFixed(1)}px"></div>${m.map((x, i) =>
+      `<button data-mon="${i}" title="${say(i)}" aria-label="${say(i)}" aria-pressed="${i === sel}"><span>${x.b + x.r ? num0(x.b + x.r) : ''}</span>${x.b ? `<i class="b" style="height:${px(x.b)}px"></i>` : ''}${x.r ? `<i class="r" style="height:${px(x.r)}px"></i>` : ''}</button>`).join('')}</div>
+    <div class="axis" aria-hidden="true">${MON3.map(n => `<span>${n[0]}</span>`).join('')}</div>
+    <p aria-live="polite">${say(sel)}</p></section>`;
 }
 
 /* ---------- coach panel ---------- */
@@ -881,12 +1189,14 @@ $('fab').onclick = () => openAdd();
 $('prev').onclick = () => { state.year--; closeDay(); render(); };
 $('next').onclick = () => { state.year++; closeDay(); render(); };
 $('refresh').onclick = () => load();
+$('v-dashboard').onclick = () => { state.view = 'dashboard'; render(); window.scrollTo(0, 0); };
 $('v-outlook').onclick = () => { state.view = 'outlook'; render(); };
 $('v-activity').onclick = () => { state.view = 'activity'; render(); };
 $('scrim').onclick = closeDay;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDay(); });
 $('wrap').addEventListener('click', e => {
   const rd = e.target.closest('[data-read]'); if (rd) return toggleRead(rd.dataset.read);
+  const mo = e.target.closest('[data-mon]'); if (mo) { state.mon = +mo.dataset.mon; render(); return $('wrap').querySelector(`[data-mon="${state.mon}"]`).focus({ preventScroll: true }); }
   const nav = e.target.closest('[data-bk]'); if (!nav) return;
   const v = nav.dataset.bk;
   if (v === 'jump') { const el = document.querySelector('.d.today'); return el && el.scrollIntoView({ block: 'center' }); }
