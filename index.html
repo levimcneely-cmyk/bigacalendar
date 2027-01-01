@@ -199,6 +199,9 @@ div.rd .tx{font-weight:500;color:var(--muted)}
 .track{position:relative;height:12px;border-radius:6px;background:#111;margin:10px 0 8px}
 .track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#39d353}
 .track u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff}
+.sync{grid-column:1/-1;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted)}
+.sync button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#3a3a3a;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
+.sync button:disabled{opacity:.6}
 .camps{position:relative;height:17px;margin:-8px 0 6px;font-size:10px;font-weight:700;line-height:1;color:var(--muted)}
 .camps span{position:absolute;top:0;padding-top:6px;transform:translateX(-50%)}
 .camps span::before{content:"";position:absolute;left:50%;top:-4px;width:1px;height:8px;background:#8a8a8a}
@@ -843,6 +846,33 @@ const dayNo = k => Math.round(Date.parse(k) / 864e5);
 const num0 = x => Math.round(x).toLocaleString();
 const num1 = x => (Math.round(x * 10) / 10).toLocaleString();
 
+/* ---------- sync button: asks the script to start a COROS sync, then waits for the "Last Sync" row to change ---------- */
+function syncHTML() {
+  const [at, res] = String((((state.data.coach || {}).today) || {})['Last Sync'] || '').split(' | '), d = new Date(at.replace(' ', 'T'));
+  const s = state.sync || {};
+  const note = s.msg || (res && !isNaN(d) ? `${res}. ${d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Also syncs every morning');
+  return `<div class="sync"><button id="sync"${s.busy ? ' disabled' : ''}>${s.busy ? 'Syncing…' : 'Sync COROS'}</button><span role="status">${esc(note)}</span></div>`;
+}
+async function syncCoros() {
+  const say = (msg, busy) => { state.sync = { msg, busy }; if (state.view === 'dashboard') render(); };
+  const ask = async q => {
+    const j = await (await fetch(`${API_URL}?${q}&key=${encodeURIComponent(lsGet(LS.key) || '')}`, { cache: 'no-store' })).json();
+    if (!j.ok) throw new Error(j.error || 'Sync failed');
+    if (!j.sync) throw new Error('Finish the script setup to turn this on');
+    return j;
+  };
+  say('Takes a minute or two', true);
+  try {
+    const since = (await ask('action=sync')).last;
+    for (let n = 0; n < 24; n++) {
+      await new Promise(ok => setTimeout(ok, n ? 12000 : 30000));
+      let j; try { j = await ask('action=syncstatus&since=' + encodeURIComponent(since)); } catch (x) { continue; } // a dropped check isn't a failed sync
+      if (j.last !== since) { state.sync = null; await load(); return render(); }
+    }
+    say('Still running. Refresh in a few minutes.');
+  } catch (x) { say(x.message + '.'); }
+}
+
 function goalsHTML(y, todayK) {
   const g = GOALS(y), jan1 = dayNo(y + '-01-01'), len = dayNo((y + 1) + '-01-01') - jan1;
   const gone = Math.max(0, Math.min(len, dayNo(todayK) - jan1)); // full days finished; today doesn't count against you
@@ -868,7 +898,7 @@ function goalsHTML(y, todayK) {
     card('Active days', days.size, g.days, 'days', `${left ? `${left} days left in ${y}` : `${y} is done`}`, 0.5) +
     card('Feet climbed', vert, g.vert, 'ft', vert >= g.vert ? 'Everest, twice'
       : `Everest ${Math.floor(vert / EVEREST) + 1} of ${g.vert / EVEREST}. Next up: ${next[1]}, ${num0(next[2])} ft to go`, 50,
-      `<div class="camps" aria-hidden="true">${stops.map(s => `<span class="${vert >= s[0] ? 'hit' : ''}${s[3] === '▲' ? ' top' : ''}" style="left:${(s[0] / g.vert * 100).toFixed(2)}%">${s[3]}</span>`).join('')}</div>`) + '</section>';
+      `<div class="camps" aria-hidden="true">${stops.map(s => `<span class="${vert >= s[0] ? 'hit' : ''}${s[3] === '▲' ? ' top' : ''}" style="left:${(s[0] / g.vert * 100).toFixed(2)}%">${s[3]}</span>`).join('')}</div>`) + syncHTML() + '</section>';
 }
 
 function workoutHTML(todayK) {
@@ -1134,6 +1164,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDay(); 
 $('wrap').addEventListener('click', e => {
   const rd = e.target.closest('[data-read]'); if (rd) return toggleRead(rd.dataset.read);
   const mo = e.target.closest('[data-mon]'); if (mo) { state.mon = +mo.dataset.mon; render(); return $('wrap').querySelector(`[data-mon="${state.mon}"]`).focus({ preventScroll: true }); }
+  if (e.target.closest('#sync')) return syncCoros();
   const sd = e.target.closest('[data-side]'); if (sd) return toggleSide(+sd.dataset.side);
   const op = e.target.closest('[data-open]'); if (op) return openDay(op.dataset.open);
   const nav = e.target.closest('[data-bk]'); if (!nav) return;
