@@ -193,6 +193,7 @@ div.rd .tx{font-weight:500;color:var(--muted)}
 .landscape .dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"goal goal" "work bible" "next bible";grid-template-rows:auto auto 1fr;max-width:1180px;margin:0 auto}
 .dash .bible,.landscape .dash .bible{grid-area:bible;margin:0;max-width:none}
 .goals{grid-area:goal;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.landscape .goals{grid-template-columns:repeat(3,minmax(0,1fr))}
 .goal .v{font-size:38px;font-weight:800;line-height:1.05}
 .goal .v small{font-size:17px;font-weight:600;color:var(--muted)}
 .track{position:relative;height:12px;border-radius:6px;background:#111;margin:10px 0 8px}
@@ -251,7 +252,7 @@ details.more[open] summary{display:none}
   .icon-btn{width:44px;height:44px}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .tile{padding:8px 10px}.tile .v{font-size:24px}.tile .s{font-size:12px}
-  .goals{gap:8px}.goal{padding:10px 12px}.goal .v{font-size:30px;white-space:nowrap}.goal .v small{font-size:14px}
+  .goals{gap:8px}.goal:nth-child(3){grid-column:1/-1}.goal{padding:10px 12px}.goal .v{font-size:30px;white-space:nowrap}.goal .v small{font-size:14px}
   .act-h small{display:block;margin:2px 0 0}
   .goal h3{margin-bottom:2px}.goal p{font-size:14px}
 }
@@ -380,8 +381,9 @@ const BIBLE_WORDS = [
   [604],
   [535,774,638,315,411,492,441,363,512,336,545,497,508,613,225,530,523,724,593,459,680,559]
 ];
-/* Yearly goals: ride and run the year in miles (2,027 in 2027), plus active days. */
-const GOALS = y => ({ miles: y, days: 200 });
+/* Yearly goals: ride and run the year in miles (2,027 in 2027), active days, and climbing (Everest twice).
+   Feet climbed so far comes from the "Vert" row of the Coach tab, which totals the Sheet's Vert tab. */
+const EVEREST = 29029, GOALS = y => ({ miles: y, days: 200, vert: EVEREST * 2 });
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const DOW3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DOW2 = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -836,6 +838,7 @@ function goalsHTML(y, todayK) {
   const gone = Math.max(0, Math.min(len, dayNo(todayK) - jan1)); // full days finished; today doesn't count against you
   const left = len - gone;
   const { days, bike, run } = yearStats(y);
+  const vert = Number(String((((state.data.coach || {}).today) || {}).Vert || '').replace(/[^\d.]/g, '')) || 0;
   const card = (title, have, goal, unit, extra, tol) => {
     const pace = goal * gone / len, d = have - pace, rest = goal - have;
     const pos = have >= goal ? 'Goal hit'
@@ -843,14 +846,15 @@ function goalsHTML(y, todayK) {
       : !gone ? (have ? 'Under way' : 'Starts today')
       : Math.abs(d) < tol ? 'Right on pace'
       : `<span class="${d > 0 ? 'up' : 'dn'}">${num0(Math.abs(d))} ${unit} ${d > 0 ? 'ahead of' : 'behind'} pace</span>`;
-    const need = have >= goal || !left ? '' : ` Needs ${num1(rest / left * 7)} ${unit} a week.`;
+    const need = have >= goal || !left ? '' : ` Needs ${(rest / left * 7 < 100 ? num1 : num0)(rest / left * 7)} ${unit} a week.`;
     return `<div class="card goal"><h3>${title}</h3><div class="v">${num0(have)}<small> of ${goal.toLocaleString()}</small></div>
       <div class="track" role="img" aria-label="${num0(have / goal * 100)}% of goal, pace is ${num0(gone / len * 100)}%"><i style="width:${Math.min(100, have / goal * 100).toFixed(2)}%"></i>${gone && left ? `<u style="left:${(gone / len * 100).toFixed(2)}%"></u>` : ''}</div>
       <p>${pos}.${need}</p><p class="sub">${extra}</p></div>`;
   };
   return `<section class="goals" aria-label="Yearly goals">` +
     card('Bike + run miles', bike + run, g.miles, 'mi', `Bike ${num0(bike)}, run ${num0(run)}`, 1) +
-    card('Active days', days.size, g.days, 'days', `${left ? `${left} days left in ${y}` : `${y} is done`}`, 0.5) + '</section>';
+    card('Active days', days.size, g.days, 'days', `${left ? `${left} days left in ${y}` : `${y} is done`}`, 0.5) +
+    card('Feet climbed', vert, g.vert, 'ft', vert >= g.vert ? 'Everest, twice' : `Everest ${Math.floor(vert / EVEREST) + 1} of ${g.vert / EVEREST}, ${Math.floor(vert % EVEREST / EVEREST * 100)}% up`, 50) + '</section>';
 }
 
 function workoutHTML(todayK) {
