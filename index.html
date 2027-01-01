@@ -250,8 +250,8 @@ div.rd .tx{font-weight:500;color:var(--muted)}
       <button class="icon-btn" id="next" aria-label="Next year">›</button>
     </div>
     <div class="seg" role="group" aria-label="View">
-      <button id="v-dashboard" aria-pressed="false">Dashboard</button>
-      <button id="v-activity" aria-pressed="true">Activity</button>
+      <button id="v-dashboard" aria-pressed="true">Dashboard</button>
+      <button id="v-activity" aria-pressed="false">Activity</button>
       <button id="v-outlook" aria-pressed="false">Outlook</button>
     </div>
     <button class="icon-btn" id="refresh" aria-label="Refresh">↻</button>
@@ -434,7 +434,7 @@ const GOALS = y => ({ miles: y, days: 200 });
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const DOW3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DOW2 = ['Su','Mo','Tu','We','Th','Fr','Sa'];
-const state = { year: new Date().getFullYear(), view: 'activity', data: null, sel: null };
+const state = { year: new Date().getFullYear(), view: 'dashboard', data: null, sel: null };
 let I = { idx: {}, cats: {} };
 
 const $ = id => document.getElementById(id);
