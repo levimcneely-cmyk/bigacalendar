@@ -306,11 +306,11 @@ const API_URL  = 'https://script.google.com/macros/s/AKfycbytxMyR1CfGNWHXdEgCn0m
 
 const LS = { key: 'ao_key', cache: 'ao_cache' };
 /* Bible reading: straight through, whole chapters, evenly paced (225 words a minute) to finish on BIBLE_BY.
-   BIBLE_DAYS are the reading days (0 = Sunday). [1,3,5] is about 20 minutes a day, [1,2,3,4,5,6] is about 10.
+   BIBLE_DAYS are the reading days (0 = Sunday). [1,2,3,4,5] is about 12 minutes a day, [1,3,5] is about 20.
    A missed day moves to the next open day that isn't Sunday, and the rest re-paces so the finish date holds.
    BIBLE_SIDE can also be checked off a chapter at a time, on any day. Those chapters drop out of the daily plan.
    Their Events rows use the book as the label. */
-const BIBLE_START = '2027-01-03', BIBLE_BY = '2027-12-31', BIBLE_DAYS = [1, 3, 5], BIBLE_MAX = 45, BIBLE_SIDE = 'Luke';
+const BIBLE_START = '2027-01-03', BIBLE_BY = '2027-12-31', BIBLE_DAYS = [1, 2, 3, 4, 5], BIBLE_MAX = 45, BIBLE_SIDE = 'Luke';
 const BIBLE_BOOKS = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 /* Words in each chapter, same order as BIBLE_BOOKS. */
 const BIBLE_WORDS = [
