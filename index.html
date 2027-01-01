@@ -185,8 +185,7 @@ button.rd{cursor:pointer}
 .lnk{background:none;border:0;min-height:44px;padding:0;font-size:14px;font-weight:700;color:#FFC000;cursor:pointer}
 .d .bk{position:absolute;top:2px;right:3px;font-size:10px;font-weight:800;line-height:1;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.8)}
 .rd .moved{color:#FFC000}
-li.side{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;font-size:16px}
-li.side>span:last-child{display:flex;gap:12px;align-items:center;white-space:nowrap}
+.rd.side{grid-template-columns:62px 1fr auto}.rd.side>span:last-child{display:flex;gap:12px;white-space:nowrap}.rd.side .tx b{color:var(--ink);font-weight:700}
 .lnk.box{border:2px solid #777;border-radius:9px;padding:0 10px;min-height:40px;color:var(--ink)}
 div.rd .tx{font-weight:500;color:var(--muted)}
 /* ---------- dashboard ---------- */
@@ -306,10 +305,12 @@ const API_URL  = 'https://script.google.com/macros/s/AKfycbytxMyR1CfGNWHXdEgCn0m
 /* ======================== */
 
 const LS = { key: 'ao_key', cache: 'ao_cache' };
-/* Bible reading: straight through, whole chapters, about BIBLE_MIN minutes a day (give or take 5) at 225 words a minute.
-   A missed day shifts the plan instead of doubling up. If the finish would slip past BIBLE_BY, days get longer.
-   BIBLE_SIDE is read separately (Sundays), so the daily plan skips it. */
-const BIBLE_START = '2027-01-03', BIBLE_BY = '2027-12-31', BIBLE_MIN = 25, BIBLE_SIDE = 'Luke';
+/* Bible reading: straight through, whole chapters, evenly paced (225 words a minute) to finish on BIBLE_BY.
+   BIBLE_DAYS are the reading days (0 = Sunday). [1,3,5] is about 20 minutes a day, [1,2,3,4,5,6] is about 10.
+   A missed day moves to the next open day that isn't Sunday, and the rest re-paces so the finish date holds.
+   BIBLE_SIDE can also be checked off a chapter at a time, on any day. Those chapters drop out of the daily plan.
+   Their Events rows use the book as the label. */
+const BIBLE_START = '2027-01-03', BIBLE_BY = '2027-12-31', BIBLE_DAYS = [1, 3, 5], BIBLE_MAX = 45, BIBLE_SIDE = 'Luke';
 const BIBLE_BOOKS = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 /* Words in each chapter, same order as BIBLE_BOOKS. */
 const BIBLE_WORDS = [
@@ -440,8 +441,7 @@ function build() {
   bible.saved = {}; bible.side = []; bible.plan = null;
   (state.data.events || []).forEach(e => {
     if (e.category === BIBLE_CAT) {
-      const got = chParse(e.name);
-      if (got.length && got.every(isSide)) { bible.side.push({ id: e.id, got }); return; }
+      if (e.label === BIBLE_SIDE) { bible.side.push({ id: e.id, got: chParse(e.name) }); return; }
       (bible.saved[e.start] || (bible.saved[e.start] = [])).push({ id: e.id, name: e.name }); return; }
     const d = parseYmd(e.start), end = parseYmd(e.end || e.start);
     for (let g = 0; d <= end && g < 400; g++) {
@@ -477,7 +477,7 @@ function bibleDate(w, i) { const d = parseYmd(BIBLE_START); d.setDate(d.getDate(
 const WPM = 225;
 const CH = [], CH_AT = {}; // every chapter in reading order, and where each book starts
 BIBLE_BOOKS.forEach((name, b) => { CH_AT[name] = CH.length; BIBLE_WORDS[b].forEach((w, i) => CH.push({ b, c: i + 1, w })); });
-const isSide = x => BIBLE_BOOKS[CH[x].b] === BIBLE_SIDE;
+const isRest = k => parseYmd(k).getDay() === 0, isDue = k => BIBLE_DAYS.includes(parseYmd(k).getDay());
 const wordsIn = list => list.reduce((s, x) => s + CH[x].w, 0);
 
 /** [0,1,2] -> "Genesis 1–3". A day can hold more than one book: "Ruth 4, 1 Samuel 1–5". */
@@ -508,62 +508,77 @@ function readOn(k) {
   return [...new Set(got)].sort((a, b) => a - b);
 }
 
-/** Side-book chapters already read, by chapter number. Waiting taps are stored under "L13" style keys. */
+/** Chapters checked off through the side book. Waiting taps are stored under "L13" style keys. */
 function sideRead() {
-  const s = new Set(bible.side.flatMap(e => e.got.map(x => CH[x].c)));
-  Object.keys(bible.pending).forEach(k => { if (k[0] === 'L') bible.pending[k] ? s.add(+k.slice(1)) : s.delete(+k.slice(1)); });
+  const at = CH_AT[BIBLE_SIDE] - 1, s = new Set(bible.side.flatMap(e => e.got));
+  Object.keys(bible.pending).forEach(k => { if (k[0] === 'L') bible.pending[k] ? s.add(at + +k.slice(1)) : s.delete(at + +k.slice(1)); });
   return s;
 }
 
-/** Group chapters, in order, into days near `aim` minutes. Ending a day at the end of a book is preferred. */
-function spread(list, aim) {
-  const N = list.length, best = [0], from = [0];
-  for (let i = 1; i <= N; i++) {
-    best[i] = Infinity;
-    const ends = i === N || CH[list[i]].b !== CH[list[i - 1]].b;
-    for (let j = i - 1, m = 0; j >= 0; j--) {
-      m += CH[list[j]].w / WPM;
-      if (m > aim + 10 && j < i - 1) break;
-      const off = Math.abs(m - aim), v = best[j] + off * off + (off > 5 && i < N ? 400 : 0) + (ends ? 0 : 8);
-      if (v < best[i]) { best[i] = v; from[i] = j; }
+/** Split chapters, in order, into exactly D days of about equal time. Ending a day at the end of a book is preferred. */
+function spread(list, D) {
+  const N = list.length; D = Math.min(D, N); if (!D) return [];
+  const aim = wordsIn(list) / WPM / D, max = Math.max(aim + 12, aim * 1.6), from = [];
+  let best = Array(N + 1).fill(Infinity); best[0] = 0;
+  for (let d = 1; d <= D; d++) {
+    const nx = Array(N + 1).fill(Infinity), fr = [];
+    for (let i = d; i <= N - (D - d); i++) {
+      const cost = i === N || CH[list[i]].b !== CH[list[i - 1]].b ? 0 : 8;
+      for (let j = i - 1, m = 0; j >= d - 1; j--) {
+        m += CH[list[j]].w / WPM;
+        if (m > max && j < i - 1) break;
+        const v = best[j] + (m - aim) ** 2 + cost;
+        if (v < nx[i]) { nx[i] = v; fr[i] = j; }
+      }
     }
+    best = nx; from.push(fr);
   }
-  const out = []; for (let i = N; i > 0; i = from[i]) out.unshift(list.slice(from[i], i));
+  const out = []; for (let d = D, i = N; d > 0; d--) { const j = from[d - 1][i]; out.unshift(list.slice(j, i)); i = j; }
   return out;
 }
-/** Everything unread, from a date on. */
-function allocate(start, done) {
-  const due = []; CH.forEach((c, x) => { if (!done.has(x) && !isSide(x)) due.push(x); });
-  const left = Math.max(1, Math.round((Date.parse(BIBLE_BY) - Date.parse(start)) / 864e5) + 1);
-  return spread(due, Math.min(45, Math.max(BIBLE_MIN, Math.ceil(wordsIn(due) / WPM / left)))); // never over about 45
+/** Everything unread, from a date on, as [date, chapters] pairs. `owed` missed days use the open days that come next. */
+function allocate(start, done, owed, skip) {
+  const due = []; CH.forEach((c, x) => { if (!done.has(x)) due.push(x); });
+  const mins = wordsIn(due) / WPM, days = [], n0 = bibleOffset(start);
+  for (let n = n0; due.length; n++) {
+    const k = bibleDate(0, n);
+    if (k > BIBLE_BY && days.length && mins / days.length <= BIBLE_MAX) break;
+    if (isRest(k) || skip(k)) continue;
+    if (isDue(k)) days.push(k); else if (owed > 0) { days.push(k); owed--; }
+  }
+  return spread(due, days.length).map((c, i) => [days[i], c]);
 }
 
-/** Date -> { text, min, state }. state: read, todo, or missed (not read, so it shifted forward). */
+/** Date -> { text, min, state }. state: read, todo, or missed (not read, so it moved). */
 function biblePlan() {
   const today = keyOf(new Date());
   if (bible.plan && bible.plan.today === today) return bible.plan;
-  const map = {}, all = new Set(), days = [...new Set(Object.keys(bible.saved).concat(Object.keys(bible.pending)))].filter(k => k[0] !== 'L' && isRead(k)).sort();
+  const map = {}, all = sideRead(), days = [...new Set(Object.keys(bible.saved).concat(Object.keys(bible.pending)))].filter(k => k[0] !== 'L' && isRead(k)).sort();
   const entry = (k, list, state) => { if (list.length) map[k] = { text: chText(list), min: Math.max(1, Math.round(wordsIn(list) / WPM)), state }; };
   days.forEach(k => { const r = readOn(k); r.forEach(x => all.add(x)); entry(k, r, 'read'); });
-  // earlier days: what the plan asked for that morning, minus anything read since
-  const before = new Set(); let ask = null, missed = 0, n = 0;
-  days.filter(k => k < BIBLE_START).forEach(k => readOn(k).forEach(x => before.add(x)));
-  for (let k; (k = bibleDate(0, n)) < today; n++) {
-    if (isRead(k)) { readOn(k).forEach(x => before.add(x)); ask = null; continue; }
-    ask = ask || allocate(k, before)[0] || [];
-    missed++; entry(k, ask.filter(x => !all.has(x)), 'missed');
+  const n = Math.max(0, bibleOffset(today)), from = bibleDate(0, n), before = sideRead();
+  let owed = 0, first = '', last = days[days.length - 1] || '';
+  for (let i = Math.max(0, n - 7); i < n; i++) { // the past week: what was missed, less what was made up on open days
+    const k = bibleDate(0, i);
+    if (isDue(k) && !isRead(k)) owed++; else if (!isDue(k) && isRead(k)) owed = Math.max(0, owed - 1);
   }
-  let last = days[days.length - 1] || '', i = n;
-  const rest = allocate(bibleDate(0, n), all);
-  rest.forEach(c => { while (isRead(bibleDate(0, i))) i++; last = bibleDate(0, i++); entry(last, c, 'todo'); });
-  const mins = rest.reduce((s, c) => s + wordsIn(c), 0) / WPM;
-  return (bible.plan = { today, map, read: [...all].filter(x => !isSide(x)).length + sideRead().size, missed, last, mins });
+  days.filter(k => k < BIBLE_START).forEach(k => readOn(k).forEach(x => before.add(x)));
+  const wk = bibleDate(Math.floor(n / 7), 0);
+  for (let i = 0; i < n; i++) { // this week's missed rows: what that morning asked for, minus anything read since
+    const k = bibleDate(0, i);
+    if (isRead(k)) readOn(k).forEach(x => before.add(x));
+    else if (k >= wk && isDue(k)) entry(k, (allocate(k, before, 0, () => false)[0] || [k, []])[1].filter(x => !all.has(x)), 'missed');
+  }
+  const rest = allocate(from, all, owed, isRead);
+  rest.forEach(([k, c]) => { first = first || k; last = k; entry(k, c, 'todo'); });
+  const mins = rest.reduce((s, r) => s + wordsIn(r[1]), 0) / WPM;
+  return (bible.plan = { today, map, all, owed, first, last, mins });
 }
 const reading = k => biblePlan().map[k] || null;
 
 function readBtn(k, dateLabel, cls) {
   const r = reading(k), lab = `<span class="dt">${esc(dateLabel)}</span>`;
-  return `<button class="rd ${cls || ''}" data-read="${k}" aria-pressed="${isRead(k)}" aria-label="${esc(dateLabel + ', ' + r.text + (r.state === 'missed' ? ', missed and shifted' : ''))}, read">
+  return `<button class="rd ${cls || ''}" data-read="${k}" aria-pressed="${isRead(k)}" aria-label="${esc(dateLabel + ', ' + r.text + (r.state === 'missed' ? ', missed and moved ahead' : ''))}, read">
     ${lab}<span class="tx">${esc(r.text)}</span><span class="mn${r.state === 'missed' ? ' moved' : ''}">${r.state === 'missed' ? 'Moved' : r.min + ' min'}</span><span class="ck" aria-hidden="true">✓</span></button>`;
 }
 
@@ -575,20 +590,19 @@ function bibleHTML(land) {
   const nice = (k, o) => parseYmd(k).toLocaleDateString(undefined, o || { weekday: 'short', month: 'short', day: 'numeric' });
   const note = bible.err ? `<span class="late">${esc(bible.err)}</span>`
     : !plan.mins ? 'Daily plan finished.'
-    : `${before ? `Starts ${nice(BIBLE_START)}. ` : ''}${plan.missed ? `<span class="late">${plan.missed} missed ${plan.missed === 1 ? 'day' : 'days'}, shifted.</span> ` : ''}Finishes ${nice(plan.last)}.`;
+    : `${before ? `Starts ${nice(plan.first)}. ` : ''}${plan.owed ? `<span class="late">${plan.owed} missed ${plan.owed === 1 ? 'day' : 'days'} moved ahead.</span> ` : ''}Finishes ${nice(plan.last)}.`;
+  const at = CH_AT[BIBLE_SIDE] - 1, total = BIBLE_WORDS[BIBLE_BOOKS.indexOf(BIBLE_SIDE)].length;
+  let nx = 1; while (nx <= total && plan.all.has(at + nx)) nx++;
+  const back = nx > 1 && (bible.pending['L' + (nx - 1)] || bible.side.some(e => e.got.length === 1 && e.got[0] === at + nx - 1));
+  const sideRow = lab => `<div class="rd side"><span class="dt">${lab}</span><span class="tx"><b>${BIBLE_SIDE}</b> ${nx - 1} of ${total}</span>
+    <span>${back ? `<button class="lnk" data-side="${nx - 1}">Undo ${nx - 1}</button>` : ''}${nx <= total ? `<button class="lnk box" data-side="${nx}">Mark ch. ${nx}</button>` : ''}</span></div>`;
   let rows = '';
   for (let i = 0; i < 7; i++) {
     const k = bibleDate(w, i), d = parseYmd(k), lab = `${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`;
-    if (!open && k !== (before ? BIBLE_START : todayK)) continue;
+    if (!open && k !== (before ? plan.first : todayK)) continue;
     const now = k === todayK ? 'now' : '';
-    rows += '<li>' + (reading(k) ? readBtn(k, lab, now) : `<div class="rd open ${now}"><span class="dt">${lab}</span><span>No reading</span></div>`) + '</li>';
+    rows += '<li>' + (reading(k) ? readBtn(k, lab, now) : isRest(k) && w === cur && (nx <= total || back) ? sideRow(lab) : `<div class="rd open ${now}"><span class="dt">${lab}</span><span>${isDue(k) && k < todayK ? 'Missed' : 'Open day'}</span></div>`) + '</li>';
   }
-  // the side book: one tap per chapter, in order
-  const side = sideRead(), total = BIBLE_WORDS[BIBLE_BOOKS.indexOf(BIBLE_SIDE)].length;
-  let nx = 1; while (side.has(nx)) nx++;
-  const back = bible.pending['L' + (nx - 1)] || bible.side.some(e => e.got.length === 1 && CH[e.got[0]].c === nx - 1);
-  if (open || new Date().getDay() === 0) rows += `<li class="side"><span><b>${BIBLE_SIDE}</b> on Sundays<br><span class="sub">${side.size} of ${total} chapters</span></span>
-    <span>${back ? `<button class="lnk" data-side="${nx - 1}">Undo ${nx - 1}</button>` : ''}${nx <= total ? `<button class="lnk box" data-side="${nx}">Mark ch. ${nx} read</button>` : 'Done ✓'}</span></li>`;
   const hr = plan.mins / 60;
   return `<section class="bible" aria-label="Bible reading">
     <div class="bible-head"><h2>Bible reading</h2>
@@ -596,13 +610,13 @@ function bibleHTML(land) {
       <button class="icon-btn" data-bk="${w + 1}" aria-label="Next week"${w >= last ? ' disabled' : ''}>›</button>` : ''}</div>
     <div class="sub">${note}</div>
     <ul class="bible-days">${rows}</ul>
-    <div class="bible-foot"><span class="sub">${plan.read.toLocaleString()} of 1,189 chapters${hr ? `, ${hr < 10 ? num1(hr) : num0(hr)} hr left` : ''}</span>
+    <div class="bible-foot"><span class="sub">${plan.all.size.toLocaleString()} of 1,189 chapters${hr ? `, ${hr < 10 ? num1(hr) : num0(hr)} hr left` : ''}</span>
       ${w !== cur ? '<button class="lnk" data-bk="now">This week</button>'
         : land ? '' : `<button class="lnk" data-bk="open" aria-expanded="${!!bible.open}">${bible.open ? 'Show today only' : 'Show whole week'}</button>`}</div></section>`;
 }
 
 function toggleSide(c) {
-  const on = sideRead().has(c);
+  const on = sideRead().has(CH_AT[BIBLE_SIDE] + c - 1);
   bible.pending['L' + c] = on ? false : `${BIBLE_SIDE} ${c}`;
   bible.plan = null; lsSet('ao_bible', JSON.stringify(bible.pending));
   render(); bibleFlush();
@@ -623,13 +637,13 @@ async function bibleFlush() {
   const had = bible.err; let k;
   try {
     while ((k = Object.keys(bible.pending)[0])) {
-      const want = bible.pending[k], sd = k[0] === 'L', on = sd ? keyOf(new Date()) : k;
-      const ids = (sd ? bible.side.filter(e => e.got.some(x => CH[x].c === +k.slice(1))) : bible.saved[k] || []).map(e => e.id);
+      const want = bible.pending[k], sd = k[0] === 'L', on = sd ? keyOf(new Date()) : k, label = sd ? BIBLE_SIDE : 'Bible';
+      const ids = (sd ? bible.side.filter(e => e.got.includes(CH_AT[BIBLE_SIDE] + +k.slice(1) - 1)) : bible.saved[k] || []).map(e => e.id);
       const name = want && (sd ? want : chText(readOn(k)));
       if (want && !ids.length && name) {
-        const j = await post({ action: 'add', event: { label: 'Bible', name, category: BIBLE_CAT, start: on, end: '', race: false } });
+        const j = await post({ action: 'add', event: { label, name, category: BIBLE_CAT, start: on, end: '', race: false } });
         bible.seq++;
-        state.data.events = (state.data.events || []).concat({ id: j.id, label: 'Bible', name, category: BIBLE_CAT, start: on, end: on });
+        state.data.events = (state.data.events || []).concat({ id: j.id, label, name, category: BIBLE_CAT, start: on, end: on });
       } else if (!want) {
         for (const id of ids) {
           try { await post({ action: 'cancel', id }); } catch (x) { if (x.message !== 'event not found') throw x; }
