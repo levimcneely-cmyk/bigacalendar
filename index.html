@@ -13,7 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗓️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   --bg:#1c1c1c; --cell:#2a2a2a; --line:#050505; --ink:#f4f4f4; --muted:#a3a3a3;
@@ -43,8 +43,6 @@ button{font:inherit;color:inherit}
 .seg button[aria-pressed="true"]{background:#3a3a3a;color:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .chip{font-size:12px;font-weight:600;padding:3px 8px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.45)}
-.summary{margin-top:6px;font-size:13px;color:var(--muted)}
-.summary b{color:var(--ink);font-weight:700}
 .status{font-size:12px;color:var(--muted);margin-top:4px;min-height:0}
 .status:empty{display:none}
 
@@ -53,11 +51,11 @@ button{font:inherit;color:inherit}
 .grid{display:grid;gap:3px;text-transform:uppercase}
 .grid.portrait{grid-template-columns:30px repeat(7,minmax(0,1fr))}
 .grid.landscape{grid-template-columns:30px repeat(var(--wks),minmax(0,1fr));min-width:900px}
-.desk #legend,.desk #summary{display:none}
+.desk #legend{display:none}
 .sec+.sec{margin-top:32px}
 .sec-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px 33px}
 .sec-head h2{margin:0;font-size:22px;font-weight:800}
-.sec-head .legend,.sec-head .summary,.sec-head .heat{margin:0}
+.sec-head .legend,.sec-head .heat{margin:0}
 .sec-head .heat .cap{flex-basis:auto;margin:0 0 0 8px}
 .wrap.landscape{overflow-x:auto;padding:16px 20px}
 
@@ -138,13 +136,8 @@ button{font:inherit;color:inherit}
 .rm{margin-left:auto;align-self:flex-start;background:none;border:1px solid #555;border-radius:8px;color:var(--muted);font-size:13px;font-weight:600;padding:5px 10px;cursor:pointer}
 .rm:disabled{opacity:.5}
 /* ---------- coach panel ---------- */
-.coach{margin:4px 0 24px;text-transform:none}
-.landscape .coach{margin-left:33px;max-width:1180px}
-.coach-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
-.coach-head h2{margin:0;font-size:22px;font-weight:800}
 .pill{font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;color:#111;text-transform:uppercase;letter-spacing:.5px}
 .pill.g{background:#39d353}.pill.y{background:#FFC000}.pill.r{background:#ff5a5a}.pill.n{background:#555;color:#eee}
-.coach-upd{font-size:13px;color:var(--muted);margin-left:auto}
 .call{font-size:22px;font-weight:700;line-height:1.2;margin:0 0 14px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-bottom:14px}
 .tile{background:var(--cell);border-radius:10px;padding:10px 12px;min-width:0}
@@ -159,7 +152,6 @@ button{font:inherit;color:inherit}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
 .card{background:var(--cell);border-radius:10px;padding:12px 14px}
 .card h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
-.card .big{font-size:20px;font-weight:800;line-height:1.2}
 .card p{margin:4px 0 0;font-size:15px;line-height:1.35;color:#d8d8d8}
 .card ul{list-style:none;margin:0;padding:0}
 .card li{display:flex;gap:10px;padding:6px 0;border-top:1px solid #383838;font-size:15px}
@@ -167,14 +159,11 @@ button{font:inherit;color:inherit}
 .card li b{flex:0 0 88px;font-weight:700;color:var(--muted);white-space:nowrap}
 .card li.today b{color:var(--ink)}
 .card .sub{font-size:13px;color:var(--muted)}
-.wx{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:15px}
-.wx .t{font-size:26px;font-weight:800;line-height:1;grid-row:span 2;align-self:center}
-.wx .t small{font-size:14px;color:var(--muted);font-weight:600}
-.verdict{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+/* tags */
 .tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:7px;background:#3a3a3a}
 .tag.out{background:#1f5f33;color:#d7ffe0}.tag.in{background:#5a3a1a;color:#ffe3c4}
-.wxday{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center}
-.card li.wxday b{flex:none}.wxday span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card li.wxday{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;align-items:center}
+.wxday .tag{font-size:12px;padding:2px 6px}
 /* ---------- bible reading ---------- */
 .bible{background:var(--cell);border-radius:10px;padding:12px 14px 8px;margin:4px 0 18px;max-width:560px}
 .landscape .bible{margin-left:33px}
@@ -186,7 +175,7 @@ button{font:inherit;color:inherit}
 .bible .late{color:#FFC000}
 .bible-days{list-style:none;margin:8px 0 0;padding:0}
 .bible-days li{border-top:1px solid #383838}
-.rd{display:grid;grid-template-columns:56px 1fr auto 28px;gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 0;
+.rd{display:grid;grid-template-columns:62px 1fr auto 28px;gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 0;
   background:none;border:0;text-align:left;font-size:17px;font-weight:700;color:var(--ink)}
 button.rd{cursor:pointer}
 .rd .dt,.rd .mn{font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -202,18 +191,16 @@ button.rd{cursor:pointer}
 .rd .moved{color:#FFC000}
 div.rd .tx{font-weight:500;color:var(--muted)}
 /* ---------- dashboard ---------- */
-.dash{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);grid-template-areas:"goal" "work" "bible" "mon" "next"}
-.dash.past{grid-template-areas:"goal" "mon"}
-.landscape .dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"goal goal" "work bible" "mon next";max-width:1180px;margin:0 auto}
-.landscape .dash.past{grid-template-areas:"goal goal" "mon mon"}
+.dash{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);grid-template-areas:"goal" "work" "bible" "next"}
+.landscape .dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"goal goal" "work bible" "next bible";grid-template-rows:auto auto 1fr;max-width:1180px;margin:0 auto}
 .dash .bible,.landscape .dash .bible{grid-area:bible;margin:0;max-width:none}
-.goals{grid-area:goal;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.goals{grid-area:goal;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .goal .v{font-size:38px;font-weight:800;line-height:1.05}
 .goal .v small{font-size:17px;font-weight:600;color:var(--muted)}
 .track{position:relative;height:12px;border-radius:6px;background:#111;margin:10px 0 8px}
 .track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#39d353}
 .track u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff}
-.card.work{grid-area:work}.card.mon{grid-area:mon}.card.next{grid-area:next}
+.card.work{grid-area:work}.card.next{grid-area:next}
 .card.work .call{font-size:20px;margin:0 0 8px}
 .card.work .pill{margin-left:8px}
 .card.work p b{color:var(--ink)}
@@ -232,12 +219,41 @@ div.rd .tx{font-weight:500;color:var(--muted)}
 .keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 .keys i.ln{height:0;width:14px;border-top:1px dashed #a3a3a3;border-radius:0;vertical-align:4px}
 .seg button{min-height:32px}
+.year.day h1{font-size:28px;min-width:0;text-align:left;letter-spacing:0;padding:3px 0 3px 2px}
+.year.day .icon-btn{display:none}
+.icon-btn.busy{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fab{display:none}.v-outlook .fab{display:flex}
+details.more summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#FFC000;cursor:pointer;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more[open] summary{display:none}
+.act{display:grid;gap:10px;margin:0 0 18px}
+.landscape .act{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:1180px;margin:0 auto 28px}
+.act>.wide{grid-column:1/-1}
+.act>*{min-width:0}.act .tiles{margin:0}
+.act-h{margin:0;font-size:22px;font-weight:800}
+.act-h small{font-size:13px;font-weight:600;color:var(--muted);margin-left:8px}
+/* phone heatmap: the whole year on one screen, tap a month for its workouts */
+.months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}
+.months button{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;background:none;border:0;padding:0;text-align:left;cursor:pointer;min-width:0}
+.months b{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.mini i{aspect-ratio:1;border-radius:3px;background:var(--cell)}
+.mini i.h1{background:#0e4429}.mini i.h2{background:#006d32}.mini i.h3{background:#26a641}.mini i.h4{background:#39d353}
+.mini i.today{box-shadow:0 0 0 1.5px #fff}
 @media (max-width:899px){
-  .bar-row{flex-wrap:wrap}
-  .bar-row .seg{order:3;flex:1 0 100%}
-  .bar-row .seg button{flex:1;min-height:38px}
+  body{padding-bottom:calc(var(--safe-b) + 72px)}
+  .bar-row .seg{position:fixed;left:0;right:0;bottom:0;border-radius:0;background:#111;border-top:1px solid #383838;padding:5px 10px calc(var(--safe-b) + 5px);gap:6px}
+  .bar-row .seg button{flex:1;min-height:46px;font-size:16px}
+  .fab{bottom:calc(var(--safe-b) + 72px)}
+  .icon-btn{width:44px;height:44px}
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tile{padding:8px 10px}.tile .v{font-size:24px}.tile .s{font-size:12px}
+  .goals{gap:8px}.goal{padding:10px 12px}.goal .v{font-size:30px;white-space:nowrap}.goal .v small{font-size:14px}
+  .act-h small{display:block;margin:2px 0 0}
+  .goal h3{margin-bottom:2px}.goal p{font-size:14px}
 }
-@media (prefers-reduced-motion: reduce){.sheet,.scrim{transition:none}}
+@media (prefers-reduced-motion: reduce){.sheet,.scrim{transition:none}.icon-btn.busy{animation:none;opacity:.4}}
 </style>
 </head>
 <body>
@@ -257,7 +273,6 @@ div.rd .tx{font-weight:500;color:var(--muted)}
     <button class="icon-btn" id="refresh" aria-label="Refresh">↻</button>
   </div>
   <div class="legend" id="legend"></div>
-  <div class="summary" id="summary"></div>
   <div class="status" id="status"></div>
 </header>
 
@@ -456,7 +471,7 @@ async function load() {
     const c = lsGet(LS.cache);
     if (c) { try { state.data = JSON.parse(c); build(); render(); } catch (e) {} }
   }
-  setStatus('Syncing…');
+  $('refresh').classList.add('busy');
   try {
     const r = await fetch(API_URL + '?coach=1&key=' + encodeURIComponent(key), { cache: 'no-store' });
     const j = await r.json();
@@ -468,11 +483,14 @@ async function load() {
       throw new Error(j.error || 'Unknown error');
     }
     if (seq !== bible.seq) return load(); // a check mark was saved while this was loading
-    state.data = j; lsSet(LS.cache, JSON.stringify(j));
-    setStatus(''); build(); render(); bibleFlush();
+    const fresh = JSON.stringify(j), same = fresh === JSON.stringify(state.data) && state.day === keyOf(new Date());
+    state.at = Date.now(); setStatus('');
+    if (!same) { state.data = j; lsSet(LS.cache, fresh); build(); render(); }
+    bibleFlush();
   } catch (err) {
     setStatus(state.data ? 'Offline. Showing your last sync.' : 'Couldn\u2019t load the calendar: ' + err.message);
   }
+  $('refresh').classList.remove('busy');
 }
 
 function build() {
@@ -640,7 +658,7 @@ function readBtn(k, dateLabel, cls) {
     ${lab}<span class="tx">${esc(r.text)}</span><span class="mn${r.state === 'missed' ? ' moved' : ''}">${r.state === 'missed' ? 'Moved' : r.min + ' min'}</span><span class="ck" aria-hidden="true">✓</span></button>`;
 }
 
-function bibleHTML(land, dash) {
+function bibleHTML(land) {
   if (!state.data) return '';
   const todayK = keyOf(new Date()), last = BIBLE_PLAN.length - 1;
   const cur = Math.max(0, Math.min(last, Math.floor(bibleOffset(todayK) / 7)));
@@ -650,21 +668,23 @@ function bibleHTML(land, dash) {
   const note = bible.err ? `<span class="late">${esc(bible.err)}</span>`
     : before ? `Starts ${parseYmd(BIBLE_START).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`
     : plan.behind ? `<span class="late">${plan.behind} missed ${plan.behind === 1 ? 'chapter' : 'chapters'} moved ahead.${plan.by ? ` Caught up by ${shortDay(plan.by)}.` : ''}</span>` : 'On track.';
+  const open = land || bible.open;
   let rows = '';
   for (let i = 0; i < 7; i++) {
+    if (!open && bibleDate(w, i) !== (before ? BIBLE_START : todayK)) continue;
     const k = bibleDate(w, i), d = parseYmd(k), lab = `${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`;
     const now = k === todayK ? 'now' : '';
     rows += '<li>' + (reading(k) ? readBtn(k, lab, now) : `<div class="rd open ${now}"><span class="dt">${lab}</span><span>Open day</span></div>`) + '</li>';
   }
   return `<section class="bible" aria-label="Bible reading">
-    <div class="bible-head"><h2>${esc(BIBLE_PLAN[w][0])}</h2>
-      <button class="icon-btn" data-bk="${w - 1}" aria-label="Previous book"${w === 0 ? ' disabled' : ''}>‹</button>
-      <button class="icon-btn" data-bk="${w + 1}" aria-label="Next book"${w === last ? ' disabled' : ''}>›</button></div>
-    <div class="sub">Bible reading, week ${w + 1} of ${BIBLE_PLAN.length}. ${note}</div>
+    <div class="bible-head"><h2>${open ? esc(BIBLE_PLAN[w][0]) : 'Bible reading'}</h2>
+      ${open ? `<button class="icon-btn" data-bk="${w - 1}" aria-label="Previous book"${w === 0 ? ' disabled' : ''}>‹</button>
+      <button class="icon-btn" data-bk="${w + 1}" aria-label="Next book"${w === last ? ' disabled' : ''}>›</button>` : ''}</div>
+    <div class="sub">${open ? 'Bible reading, week' : 'Week'} ${w + 1} of ${BIBLE_PLAN.length}${open ? '' : ', ' + esc(BIBLE_PLAN[w][0])}. ${note}</div>
     <ul class="bible-days">${rows}</ul>
     <div class="bible-foot"><span class="sub">${plan.read.toLocaleString()} of 1,189 chapters read</span>
       ${w !== cur ? '<button class="lnk" data-bk="now">This week</button>'
-        : !land && !dash && state.year === new Date().getFullYear() ? '<button class="lnk" data-bk="jump">Go to today</button>' : ''}</div></section>`;
+        : land ? '' : `<button class="lnk" data-bk="open" aria-expanded="${!!bible.open}">${bible.open ? 'Show today only' : 'Show whole week'}</button>`}</div></section>`;
 }
 
 function toggleRead(k) {
@@ -761,10 +781,13 @@ function gridHTML(view, land, weeks, y, todayK) {
 
 function render() {
   const act = document.activeElement, fk = act && act.dataset ? act.dataset.read : null, fin = act && act.closest && act.closest('#wrap');
-  $('yr').textContent = state.year;
-  $('v-outlook').setAttribute('aria-pressed', state.view === 'outlook');
-  $('v-dashboard').setAttribute('aria-pressed', state.view === 'dashboard');
-  $('v-activity').setAttribute('aria-pressed', state.view === 'activity');
+  const dash = state.view === 'dashboard';
+  $('yr').textContent = dash ? new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : state.year;
+  $('yr').parentNode.classList.toggle('day', dash);
+  ['dashboard', 'activity', 'outlook'].forEach(v => {
+    $('v-' + v).setAttribute('aria-pressed', state.view === v);
+    document.body.classList.toggle('v-' + v, state.view === v);
+  });
 
   const land = isLandscape();
   document.body.classList.toggle('desk', land);
@@ -775,23 +798,17 @@ function render() {
   const wrap = $('wrap');
   wrap.className = 'wrap ' + (land ? 'landscape' : 'portrait');
 
-  if (state.view === 'dashboard') {
-    $('legend').innerHTML = ''; $('summary').innerHTML = '';
-    wrap.innerHTML = dashHTML(land, y, todayK);
-  } else if (land) {
-    // desktop: same toggle as phone; Activity = coach analytics on top, then the grid
-    $('legend').innerHTML = ''; $('summary').innerHTML = '';
-    wrap.innerHTML = state.view === 'activity'
-      ? coachHTML() +
-        `<section class="sec"><div class="sec-head"><h2>Activity</h2><div class="summary">${summaryHTML()}</div>${legendHTML('activity')}</div>` +
-        gridHTML('activity', true, weeks, y, todayK) + '</section>'
-      : bibleHTML(true) + `<section class="sec"><div class="sec-head"><h2>Outlook</h2><div class="legend">${legendHTML('outlook')}</div></div>` +
-        gridHTML('outlook', true, weeks, y, todayK) + '</section>';
-  } else {
-    $('legend').innerHTML = legendHTML(state.view);
-    $('summary').innerHTML = state.view === 'activity' ? summaryHTML() : '';
-    wrap.innerHTML = (state.view === 'activity' ? coachHTML() : bibleHTML(false)) + gridHTML(state.view, false, weeks, y, todayK);
-  }
+  state.day = todayK;
+  const sec = (title, head, grid) => `<section class="sec"><div class="sec-head"><h2>${title}</h2>${head}</div>${grid}</section>`;
+  $('legend').innerHTML = state.view === 'outlook' && !land ? legendHTML('outlook') : '';
+  if (!state.data) wrap.innerHTML = '';
+  else if (dash) wrap.innerHTML = dashHTML(land, todayK);
+  else if (state.view === 'activity') wrap.innerHTML = activityHTML(y, todayK) + (land
+    ? sec('Workouts by day', legendHTML('activity'), gridHTML('activity', true, weeks, y, todayK))
+    : `<h2 class="act-h">Workouts by day</h2>${legendHTML('activity')}${miniHTML(y, todayK)}`);
+  else wrap.innerHTML = land
+    ? sec('Outlook', `<div class="legend">${legendHTML('outlook')}</div>`, gridHTML('outlook', true, weeks, y, todayK))
+    : gridHTML('outlook', false, weeks, y, todayK);
   document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px');
   if (fk && fin) { const n = wrap.querySelector(`[data-read="${fk}"]`); if (n) n.focus({ preventScroll: true }); }
 }
@@ -842,25 +859,48 @@ function legendHTML(view) {
     <span class="cap">Shaded by total workout time per day: under 30 min, 30–60 min, 1–2 hr, 2 hr+</span></div>`;
 }
 
-function summaryHTML() {
-  if (!state.data) return '';
-  const pre = state.year + '-';
-  const days = new Set(), mi = { Bike: 0, Run: 0 };
+/** Year totals. Shown once: on the Dashboard for this year, on Activity for other years. */
+function yearStats(y) {
+  const s = { bike: 0, run: 0, days: new Set(), last: '' };
   (state.data.workouts || []).forEach(w => {
-    if (!String(w.date).startsWith(pre)) return;
-    days.add(w.date);
-    if (w.type in mi) mi[w.type] += Number(w.mi) || 0;
+    const k = String(w.date); if (k > s.last) s.last = k;
+    if (!k.startsWith(y + '-')) return;
+    s.days.add(k);
+    if (w.type === 'Bike') s.bike += Number(w.mi) || 0; else if (w.type === 'Run') s.run += Number(w.mi) || 0;
   });
-  const n = x => Math.round(x).toLocaleString();
-  return `Bike miles <b>${n(mi.Bike)}</b>&ensp;Run miles <b>${n(mi.Run)}</b>&ensp;Active days <b>${days.size}</b>`;
+  return s;
+}
+
+/* ---------- phone heatmap ---------- */
+function miniHTML(y, todayK) {
+  return '<div class="months" style="margin-top:12px">' + MON3.map((n, m) => {
+    let c = '<i style="visibility:hidden"></i>'.repeat(new Date(y, m, 1).getDay()), days = 0;
+    for (let d = 1, N = new Date(y, m + 1, 0).getDate(); d <= N; d++) {
+      const k = ymd(y, m, d), o = I.idx[k], lv = o ? heatLevel(o) : 0;
+      if (lv) days++;
+      c += `<i class="${lv ? 'h' + lv : ''}${k === todayK ? ' today' : ''}"></i>`;
+    }
+    return `<button data-month="${m}" aria-label="${n}, ${days} active ${days === 1 ? 'day' : 'days'}. Show workouts"><b>${n}</b><span class="mini" aria-hidden="true">${c}</span></button>`;
+  }).join('') + '</div>';
+}
+
+function openMonth(m) {
+  const pre = `${state.year}-${pad(m + 1)}-`;
+  const ws = (state.data.workouts || []).filter(w => String(w.date).startsWith(pre)).sort((a, b) => a.date < b.date ? 1 : -1);
+  $('sheet-body').innerHTML = `<h2 id="sheet-title">${new Date(state.year, m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>` +
+    (ws.length ? ws.map(w => {
+      const d = parseYmd(w.date);
+      return `<div class="item"><div class="sw" style="background:${esc(catColor(w.type))}"></div><div><div class="item-t">${esc(w.name || w.type)}</div>
+        <div class="item-s">${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()} · ${esc([w.type, Number(w.mi) ? num1(+w.mi) + ' mi' : '', Number(w.min) ? fmtMin(Math.round(w.min)) : ''].filter(Boolean).join(', '))}</div></div></div>`;
+    }).join('') : '<p class="empty">No workouts logged.</p>');
+  $('scrim').classList.add('on'); $('sheet').classList.add('on'); $('sheet').scrollTop = 0;
 }
 
 /* ---------- dashboard ---------- */
-function dashHTML(land, y, todayK) {
-  if (!state.data) return '';
-  const thisYear = y === +todayK.slice(0, 4);
-  return `<div class="dash${thisYear ? '' : ' past'}">` + goalsHTML(y, todayK) +
-    (thisYear ? workoutHTML(todayK) + bibleHTML(land, true) : '') + monthsHTML(y, todayK) + (thisYear ? aheadHTML(todayK) : '') + '</div>';
+// Dashboard = today and the yearly goals. Activity = recovery and training history. Outlook = events.
+// Each fact lives on one page only.
+function dashHTML(land, todayK) {
+  return '<div class="dash">' + goalsHTML(+todayK.slice(0, 4), todayK) + workoutHTML(todayK) + bibleHTML(land) + aheadHTML(todayK) + '</div>';
 }
 
 const dayNo = k => Math.round(Date.parse(k) / 864e5);
@@ -871,13 +911,7 @@ function goalsHTML(y, todayK) {
   const g = GOALS(y), jan1 = dayNo(y + '-01-01'), len = dayNo((y + 1) + '-01-01') - jan1;
   const gone = Math.max(0, Math.min(len, dayNo(todayK) - jan1)); // full days finished; today doesn't count against you
   const left = len - gone;
-  const days = new Set(); let bike = 0, run = 0, last = '';
-  (state.data.workouts || []).forEach(w => {
-    const k = String(w.date); if (k > last) last = k;
-    if (!k.startsWith(y + '-')) return;
-    days.add(k);
-    if (w.type === 'Bike') bike += Number(w.mi) || 0; else if (w.type === 'Run') run += Number(w.mi) || 0;
-  });
+  const { days, bike, run, last } = yearStats(y);
   const card = (title, have, goal, unit, extra, tol) => {
     const pace = goal * gone / len, d = have - pace, rest = goal - have;
     const pos = have >= goal ? 'Goal hit'
@@ -898,7 +932,7 @@ function goalsHTML(y, todayK) {
 }
 
 function workoutHTML(todayK) {
-  const c = state.data.coach, t = (c && !c.error && c.today) || {}, o = ((c && c.oura) || [])[0] || {};
+  const c = state.data.coach, t = (c && !c.error && c.today) || {};
   const fresh = String(t.Updated || '').startsWith(todayK), st = String(t.Status || '').toLowerCase();
   const wo = (I.idx[todayK] || { wo: [] }).wo;
   const done = wo.map(w => [w.type, Number(w.mi) ? num1(+w.mi) + ' mi' : '', Number(w.min) ? Math.round(w.min) + ' min' : ''].filter(Boolean).join(', ')).join(' + ');
@@ -909,9 +943,6 @@ function workoutHTML(todayK) {
   if (done) h += `<p class="up"><b class="up">✓ Done:</b> ${esc(done)}</p>`;
   const line = (k, v) => v ? `<p><b>${k}:</b> ${esc(v)}</p>` : '';
   h += line('Plan', t.Details) + line('Strength', t.Strength) + line('Weather', t.Weather);
-  if (o.Date === todayK) h += line('Recovery', `readiness ${o.Readiness || '–'}, sleep ${o['Sleep (h)'] || '–'} h, HRV ${o['Avg HRV (ms)'] || '–'} ms, lowest HR ${o['Lowest HR'] || '–'}`);
-  const ch = ((c && c.log) || []).filter(r => String(r['Run At'] || '').startsWith(todayK));
-  h += line('Changed today', ch.map(r => `${r.Workout} (${r.Action})`).join('; '));
   h += `<p class="sub" style="margin-top:8px">${/^prov/i.test(t.Basis || '') ? 'Provisional until Oura syncs. ' : ''}Why: ${esc(t.Reason)}</p>`;
   return h + '</section>';
 }
@@ -922,10 +953,10 @@ function aheadHTML(todayK) {
   const rows = String(t['Next 7 Days'] || '').split(/\n+/).filter(Boolean).slice(1).map(l => {
     const [d, ...r] = l.trim().split(' · '); return `<li><b>${esc(d)}</b><span>${esc(r.join(' · '))}</span></li>`;
   }).join('');
-  return rows || t['Heads Up'] ? `<section class="card next"><h3>Coming up</h3><ul>${rows}</ul>${t['Heads Up'] ? `<p><b>Heads-up:</b> ${esc(t['Heads Up'])}</p>` : ''}</section>` : '';
+  return rows || t['Heads Up'] ? `<section class="card next"><h3>Coming up</h3>${t['Heads Up'] ? `<p style="margin:0 0 8px">${esc(t['Heads Up'])}</p>` : ''}<ul>${rows}</ul></section>` : '';
 }
 
-function monthsHTML(y, todayK) {
+function monthsHTML(y, todayK, wide) {
   const m = MON3.map(() => ({ b: 0, r: 0, d: new Set() }));
   (state.data.workouts || []).forEach(w => {
     if (!String(w.date).startsWith(y + '-')) return;
@@ -936,7 +967,7 @@ function monthsHTML(y, todayK) {
   const sel = state.mon != null ? state.mon : y === +todayK.slice(0, 4) ? +todayK.slice(5, 7) - 1 : 11;
   const say = i => `${MON3[i]}: ${num0(m[i].b + m[i].r)} mi (bike ${num0(m[i].b)}, run ${num0(m[i].r)}), ${m[i].d.size} active ${m[i].d.size === 1 ? 'day' : 'days'}`;
   const px = v => v ? Math.max(3, v / top * H).toFixed(1) : 0;
-  return `<section class="card mon"><h3>Miles by month</h3>
+  return `<section class="card mon${wide ? ' wide' : ''}"><h3>Miles by month</h3>
     <div class="keys"><span><i style="background:#3987e5"></i>Bike</span><span><i style="background:#d95926"></i>Run</span><span><i class="ln"></i>${num0(goal)} mi a month hits the goal</span></div>
     <div class="bars"><div class="goal-ln" style="bottom:${(goal / top * H).toFixed(1)}px"></div>${m.map((x, i) =>
       `<button data-mon="${i}" title="${say(i)}" aria-label="${say(i)}" aria-pressed="${i === sel}"><span>${x.b + x.r ? num0(x.b + x.r) : ''}</span>${x.b ? `<i class="b" style="height:${px(x.b)}px"></i>` : ''}${x.r ? `<i class="r" style="height:${px(x.r)}px"></i>` : ''}</button>`).join('')}</div>
@@ -944,97 +975,62 @@ function monthsHTML(y, todayK) {
     <p aria-live="polite">${say(sel)}</p></section>`;
 }
 
-/* ---------- coach panel ---------- */
-function coachHTML() {
-  const c = state.data && state.data.coach;
-  if (!c || c.error) return '';
-  const o = c.oura || [], t = c.today || {}, log = c.log || [];
-  const num = v => (v === '' || v == null || isNaN(+v) ? null : +v);
-  const avg = (k, n = 7) => {
-    const xs = o.slice(1, 1 + n).map(r => num(r[k])).filter(x => x != null);
-    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  };
-  const cur = o[0] || {};
-  const todayK = (() => { const d = new Date(); return ymd(d.getFullYear(), d.getMonth(), d.getDate()); })();
-  const fresh = cur.Date === todayK;
+/* ---------- activity page ---------- */
+function activityHTML(y, todayK) {
+  if (y !== +todayK.slice(0, 4)) {
+    const s = yearStats(y);
+    return `<div class="act"><p class="call wide" style="margin:0">${y}: ${num0(s.bike + s.run)} miles, ${s.days.size} active days</p>${monthsHTML(y, todayK, true)}</div>`;
+  }
+  const c = (state.data.coach && !state.data.coach.error && state.data.coach) || {};
+  const side = forecastHTML(c, todayK) + changesHTML(c);
+  return `<div class="act">${recoveryHTML(c, todayK)}${monthsHTML(y, todayK, !side)}${side}</div>`;
+}
 
-  // delta vs 7-day avg; good = 'up' | 'down' | 'zero'
-  const delta = (k, good, unit = '', dp = 0) => {
-    const v = num(cur[k]), a = avg(k);
-    if (v == null || a == null) return '';
-    const d = v - a, r = Math.abs(d) < Math.pow(10, -dp) / 2 ? 0 : d;
-    if (!r) return `<span>even with 7-day avg</span>`;
-    const better = good === 'up' ? r > 0 : good === 'down' ? r < 0 : Math.abs(v) < Math.abs(a);
-    return `<span class="${better ? 'up' : 'dn'}">${r > 0 ? '▲' : '▼'} ${Math.abs(r).toFixed(dp)}${unit}</span> vs 7-day ${a.toFixed(dp)}${unit}`;
+function recoveryHTML(c, todayK) {
+  const o = c.oura || [], cur = o[0]; if (!cur) return '';
+  const num = v => (v === '' || v == null || isNaN(+v) ? null : +v);
+  const avg = k => { const xs = o.slice(1, 8).map(r => num(r[k])).filter(x => x != null); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  // change vs the prior 7-day average, green when it moved the good way
+  const delta = (k, good, dp = 0) => {
+    const v = num(cur[k]), a = avg(k); if (v == null || a == null) return '';
+    const d = +(v - a).toFixed(dp);
+    return d ? `<span class="${(good === 'up') === (d > 0) ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(dp)}</span>` : 'Even';
   };
   const spark = k => {
-    const xs = o.slice(0, 7).map(r => num(r[k])).reverse();
-    const vals = xs.filter(x => x != null); if (vals.length < 2) return '';
-    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const xs = o.slice(0, 7).map(r => num(r[k])).reverse(), vals = xs.filter(x => x != null); if (vals.length < 2) return '';
+    const lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
     return `<div class="spark" aria-hidden="true">${xs.map(x => `<i style="height:${x == null ? 0 : 20 + 80 * (x - lo) / span}%"></i>`).join('')}</div>`;
   };
-  const tile = (label, v, unit, sub, sp) =>
-    `<div class="tile"><div class="k">${label}</div><div class="v">${v == null || v === '' ? '–' : esc(v)}${unit && v !== '' && v != null ? `<small>${unit}</small>` : ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}${sp || ''}</div>`;
-
-  const coachToday = String(t.Updated || '').startsWith(todayK);
-  const statusLabel = coachToday && t.Status ? t.Status : (fresh && cur.Status) || t.Status || '';
-  const st = String(statusLabel).toLowerCase();
-  const streak = fresh ? +cur['Green Streak'] || 0 : 0;
-  const pill = st.startsWith('g') ? 'g' : st.startsWith('y') ? 'y' : st.startsWith('r') ? 'r' : 'n';
-  const temp = num(cur['Temp Dev (°C)']);
-
-  let h = `<section class="coach" aria-label="Coach">
-    <div class="coach-head"><h2>Coach</h2>${statusLabel ? `<span class="pill ${pill}">${esc(statusLabel)}</span>` : ''}${streak >= 2 ? `<span class="sub">Green streak: ${streak} days${streak >= 3 ? ' · plan can flex earlier' : ''}</span>` : ''}
-      <span class="coach-upd">${coachToday && /^prov/i.test(t.Basis || '') ? '<b style="color:#FFC000">Provisional</b> until Oura syncs · ' : ''}${t.Updated ? 'Plan updated ' + esc(t.Updated) : 'First plan lands at 6 AM'}${cur.Updated ? ' · Oura synced ' + esc(String(cur.Updated).slice(11)) : ''}</span></div>`;
-  if (t.Call) h += `<p class="call">${esc(t.Call)}</p>`;
-  if (o.length && !fresh) h += `<p class="call" style="font-size:15px;color:var(--muted)">Last night's Oura data isn't in yet. Open the Oura app to sync. Showing ${esc(cur.Date)}.</p>`;
-
-  h += '<div class="tiles">' +
+  const tile = (label, v, unit, sub, sp) => `<div class="tile"><div class="k">${label}</div><div class="v">${v == null || v === '' ? '–' : esc(v) + (unit ? `<small>${unit}</small>` : '')}</div>${sub ? `<div class="s">${sub}</div>` : ''}${sp || ''}</div>`;
+  const temp = num(cur['Temp Dev (°C)']), streak = +cur['Green Streak'] || 0, late = cur.Date !== todayK;
+  const date = parseYmd(cur.Date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return `<h2 class="act-h wide">Recovery<small>vs your 7-day average${streak > 1 ? `, ${streak}-day Green streak` : ''}</small></h2>
+    ${late ? `<p class="sub wide" style="margin:-4px 0 0;color:#FFC000">Showing ${esc(date)}. Open the Oura app to sync last night.</p>` : ''}
+    <div class="tiles wide">` +
     tile('Readiness', cur.Readiness, '', delta('Readiness', 'up'), spark('Readiness')) +
-    tile('Sleep', cur['Sleep (h)'], 'h', `Score ${esc(cur['Sleep Score'] || '–')} · ${delta('Sleep (h)', 'up', 'h', 1) || ''}`, spark('Sleep (h)')) +
-    tile('HRV', cur['Avg HRV (ms)'], 'ms', delta('Avg HRV (ms)', 'up', '', 0), spark('Avg HRV (ms)')) +
-    tile('Lowest HR', cur['Lowest HR'], 'bpm', delta('Lowest HR', 'down'), spark('Lowest HR')) +
-    tile('Body temp', temp == null ? null : (temp > 0 ? '+' : '') + temp.toFixed(1), '°C', 'vs your baseline') +
-    tile('Stress', cur.Stress ? cur.Stress[0].toUpperCase() + cur.Stress.slice(1) : null, '', cur.Steps ? Number(cur.Steps).toLocaleString() + ' steps' : '') +
-    '</div>';
+    tile('Sleep', cur['Sleep (h)'], 'h', delta('Sleep (h)', 'up', 1), spark('Sleep (h)')) +
+    tile('HRV', cur['Avg HRV (ms)'], 'ms', delta('Avg HRV (ms)', 'up'), spark('Avg HRV (ms)')) +
+    tile('Low HR', cur['Lowest HR'], 'bpm', delta('Lowest HR', 'down'), spark('Lowest HR')) +
+    tile('Temp', temp == null ? null : (temp > 0 ? '+' : '') + temp.toFixed(1), '°C', 'vs baseline') +
+    tile('Stress', cur.Stress ? cur.Stress[0].toUpperCase() + cur.Stress.slice(1) : null, '', cur.Steps ? Number(cur.Steps).toLocaleString() + ' steps' : '') + '</div>';
+}
 
-  const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-  const dShort = (() => { const d = new Date(); return DOW3[d.getDay()] + ' ' + MON3[d.getMonth()] + ' ' + d.getDate(); })();
-  const next = lines(t['Next 7 Days']).map(l => {
-    const [day, ...rest] = l.split(' · ');
-    return `<li class="${day === dShort ? 'today' : ''}"><b>${esc(day)}</b><span>${esc(rest.join(' · ') || '')}</span></li>`;
-  }).join('');
+/** Ride and run weather for later windows. Today's training window is in the Dashboard's workout card. */
+function forecastHTML(c, todayK) {
+  const used = /^evening/i.test((c.today || {}).Weather || '') ? 'Evening' : 'Midday';
+  const wx = (c.weather || []).filter(w => w.Date === todayK ? !String(w.Window).startsWith(used) : w.Date > todayK && /^Midday/.test(w.Window)).slice(0, 6);
+  if (!wx.length) return '';
+  const tag = (l, v) => `<span class="tag ${/^out/i.test(v) ? 'out' : /^in/i.test(v) ? 'in' : ''}">${l} ${/^out/i.test(v) ? 'out' : /^in/i.test(v) ? 'in' : 'either'}</span>`;
+  return `<section class="card"><h3>Forecast · ${esc(c.place || 'Home')}</h3><ul>${wx.map(w => {
+    const d = parseYmd(w.Date), name = w.Date === todayK ? (used === 'Midday' ? '7 PM today' : 'Midday') : `${DOW3[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`;
+    return `<li class="wxday"><b>${name}</b><span>${esc(w['Temp °F'])}°, wind ${esc(w['Wind mph'])} ${esc(w['Wind From'])}${+w['Precip %'] >= 30 ? `, ${esc(w['Precip %'])}% rain` : ''}</span><span>${tag('Run', w.Run)} ${tag('Ride', w.Ride)}</span></li>`;
+  }).join('')}</ul></section>`;
+}
 
-  h += '<div class="cards">';
-  h += `<div class="card"><h3>Today</h3>${t.Workout ? `<div class="big">${esc(t.Workout)}</div>` : '<div class="sub">Waiting on the 6 AM plan.</div>'}
-    ${t.Details ? `<p>${esc(t.Details)}</p>` : ''}${t.Weather ? `<p style="margin-top:6px">🌤 ${esc(t.Weather)}</p>` : ''}${t.Reason ? `<p class="sub" style="margin-top:8px">Why: ${esc(t.Reason)}</p>` : ''}
-    ${t.Strength ? `<p style="margin-top:10px"><b>Strength:</b> ${esc(t.Strength)}</p>` : ''}</div>`;
-  if (next) h += `<div class="card"><h3>Next 7 days</h3><ul>${next}</ul></div>`;
-  const wx = c.weather || [];
-  if (wx.length) {
-    const tag = (label, v) => {
-      const cls = /^outside/i.test(v) ? 'out' : /^inside/i.test(v) ? 'in' : '';
-      return `<span class="tag ${cls}">${label}: ${esc(v)}</span>`;
-    };
-    const winBlock = w => `<div style="margin-top:10px"><div class="sub">${esc(w.Window)}${w.Date !== todayK ? ' · ' + esc(w.Date.slice(5)) : ''}</div>
-      <div class="wx"><div class="t">${esc(w['Temp °F'])}<small>°F</small></div>
-      <div>${esc(w.Conditions)} · feels ${esc(w['Feels °F'])}°${+w['Precip %'] >= 30 ? ` · <b>${esc(w['Precip %'])}% precip</b>` : ''}</div>
-      <div>Wind ${esc(w['Wind mph'])} mph from ${esc(w['Wind From'])}${+w['Gust mph'] > +w['Wind mph'] + 5 ? `, gusts ${esc(w['Gust mph'])}` : ''}</div></div>
-      ${w.Sunset ? `<div class="sub" style="margin-top:4px">${w.Dark === 'Yes' ? '🌙 Dark for this window · ' : ''}Sunrise ${esc(w.Sunrise)} · Sunset ${esc(w.Sunset)}</div>` : ''}
-      <div class="verdict">${tag('Run', w.Run)}${tag('Ride', w.Ride)}</div></div>`;
-    const todays = wx.filter(w => w.Date === todayK);
-    const later = wx.filter(w => w.Date > todayK && /^Midday/.test(w.Window)).slice(0, 5);
-    const dayName = d => { const x = parseYmd(d); return DOW3[x.getDay()] + ' ' + (x.getMonth() + 1) + '/' + x.getDate(); };
-    h += `<div class="card"><h3>Weather · ${esc(c.place || 'Home')}</h3>${todays.map(winBlock).join('')}
-      ${later.length ? `<h3 style="margin-top:14px">Next days · midday · wind mph</h3><ul>${later.map(w =>
-        `<li class="wxday"><b>${esc(dayName(w.Date))}</b><span>${esc(w['Temp °F'])}° · ${esc(w['Wind mph'])} ${esc(w['Wind From'])}</span><span class="tag ${/^out/i.test(w.Ride) ? 'out' : 'in'}" title="Ride ${esc(w.Ride)}">🚲 ${/^out/i.test(w.Ride) ? 'Out' : 'In'}</span></li>`).join('')}</ul>` : ''}</div>`;
-  }
-  h += `<div class="card"><h3>Recent changes</h3>${log.length ? '<ul>' + log.slice(0, 6).map(r =>
-      `<li><b>${esc(String(r['Date Affected'] || '').slice(5))}</b><span>${esc(r.Action)}: ${esc(r.Workout)}<br><span class="sub">${esc(r.Reason)}</span></span></li>`).join('') + '</ul>'
-    : '<div class="sub">No changes yet. When the coach moves a workout, it shows up here.</div>'}
-    ${t['Heads Up'] ? `<h3 style="margin-top:14px">Heads-up</h3><p>${esc(t['Heads Up'])}</p>` : ''}</div>`;
-  h += '</div></section>';
-  return h;
+function changesHTML(c) {
+  const li = r => `<li><b style="flex-basis:44px">${esc(String(r['Date Affected'] || '').slice(5).replace('-', '/'))}</b><span>${esc(r.Action)}: ${esc(r.Workout)}<br><span class="sub">${esc(r.Reason)}</span></span></li>`;
+  const log = c.log || [], more = log.slice(2);
+  return log.length ? `<section class="card wide"><h3>Coach changes</h3><ul>${log.slice(0, 2).map(li).join('')}</ul>${more.length ? `<details class="more"><summary>Show ${more.length} more</summary><ul>${more.map(li).join('')}</ul></details>` : ''}</section>` : '';
 }
 
 /* ---------- day sheet ---------- */
@@ -1186,20 +1182,23 @@ $('gate-form').addEventListener('submit', e => {
 /* ---------- wiring ---------- */
 function setStatus(t) { $('status').textContent = t; }
 $('fab').onclick = () => openAdd();
-$('prev').onclick = () => { state.year--; closeDay(); render(); };
-$('next').onclick = () => { state.year++; closeDay(); render(); };
+$('prev').onclick = () => { state.year--; state.mon = null; closeDay(); render(); };
+$('next').onclick = () => { state.year++; state.mon = null; closeDay(); render(); };
 $('refresh').onclick = () => load();
-$('v-dashboard').onclick = () => { state.view = 'dashboard'; render(); window.scrollTo(0, 0); };
-$('v-outlook').onclick = () => { state.view = 'outlook'; render(); };
-$('v-activity').onclick = () => { state.view = 'activity'; render(); };
+function go(v) {
+  state.view = v; closeDay(); render(); window.scrollTo(0, 0);
+  if (v === 'outlook' && !isLandscape()) { const el = document.querySelector('.d.today'); if (el) el.scrollIntoView({ block: 'center' }); }
+}
+['dashboard', 'activity', 'outlook'].forEach(v => { $('v-' + v).onclick = () => go(v); });
 $('scrim').onclick = closeDay;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDay(); });
 $('wrap').addEventListener('click', e => {
   const rd = e.target.closest('[data-read]'); if (rd) return toggleRead(rd.dataset.read);
+  const mm = e.target.closest('[data-month]'); if (mm) return openMonth(+mm.dataset.month);
   const mo = e.target.closest('[data-mon]'); if (mo) { state.mon = +mo.dataset.mon; render(); return $('wrap').querySelector(`[data-mon="${state.mon}"]`).focus({ preventScroll: true }); }
   const nav = e.target.closest('[data-bk]'); if (!nav) return;
   const v = nav.dataset.bk;
-  if (v === 'jump') { const el = document.querySelector('.d.today'); return el && el.scrollIntoView({ block: 'center' }); }
+  if (v === 'open') { bible.open = !bible.open; return render(); }
   bible.week = v === 'now' ? null : +v; render();
 });
 $('wrap').addEventListener('click', e => { const c = e.target.closest('.d[data-k]'); if (c) openDay(c.dataset.k); });
@@ -1207,11 +1206,13 @@ $('wrap').addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const c = e.target.closest('.d[data-k]'); if (c) { e.preventDefault(); openDay(c.dataset.k); }
 });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (state.data) render(); }, 150); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && lsGet(LS.key)) load(); });
+let rt, rw = innerWidth; window.addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; clearTimeout(rt); // iPhone fires resize while scrolling
+  rt = setTimeout(() => { if (state.data) render(); }, 150); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && lsGet(LS.key) && (Date.now() - (state.at || 0) > 3 * 6e4 || state.day !== keyOf(new Date()) || Object.keys(bible.pending).length)) load(); });
 
 render();
 load();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 <a class="herdco-footer" href="https://herdcoindy.com/" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;gap:8px;box-sizing:border-box;width:100%;flex:1 0 100%;margin:18px auto 0;padding:0 12px 12px;color:inherit;text-decoration:none;font-size:13px;line-height:1.4;opacity:.75;text-align:center"><span aria-hidden="true" style="display:block;width:46px;height:30px;background-color:currentColor;-webkit-mask:url(data:image/png;base64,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) center/contain no-repeat;mask:url(data:image/png;base64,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) center/contain no-repeat"></span><span>&copy; 2026 Herd Co Indy LLC · Greenwood / Indianapolis, Indiana</span></a>
 </body>
