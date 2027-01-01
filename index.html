@@ -391,7 +391,7 @@ const BIBLE_WORDS = [
    Feet climbed so far comes from the "Vert" row of the Coach tab, which totals the Sheet's Vert tab. */
 // Camps on the South Col route, in feet. Marked on the climbing bar for each Everest.
 const EVEREST = 29029, CAMPS = [['BC', 'Base Camp', 17500], ['1', 'Camp 1', 19500], ['2', 'Camp 2', 21000], ['3', 'Camp 3', 23500], ['4', 'Camp 4', 26000], ['▲', 'the summit', EVEREST]];
-// Unlabeled stops on the way to the first Base Camp: Indiana's high point, then the trek in.
+// Unlabeled stops on the way to each Base Camp: Indiana's high point, then the trek in.
 const TREK = [['', 'Hoosier Hill', 1257], ['', 'Kathmandu', 4600], ['', 'Lukla', 9317], ['', 'Namche', 11150], ['', 'Tengboche', 12600], ['', 'Lobuche', 16200]];
 const GOALS = y => ({ miles: y, days: 200, vert: EVEREST * 2 });
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -849,7 +849,7 @@ function goalsHTML(y, todayK) {
   const left = len - gone;
   const { days, bike, run } = yearStats(y);
   const vert = Number(String((((state.data.coach || {}).today) || {}).Vert || '').replace(/[^\d.]/g, '')) || 0;
-  const stops = Array.from({ length: g.vert / EVEREST }, (_, n) => (n ? CAMPS : TREK.concat(CAMPS)).map(c => [n * EVEREST + c[2], c[1], n * EVEREST + c[2] - vert, c[0]])).flat();
+  const stops = Array.from({ length: g.vert / EVEREST }, (_, n) => TREK.concat(CAMPS).map(c => [n * EVEREST + c[2], c[1], n * EVEREST + c[2] - vert, c[0]])).flat();
   const next = stops.find(s => s[0] > vert);
   const card = (title, have, goal, unit, extra, tol, marks = '') => {
     const pace = goal * gone / len, d = have - pace, rest = goal - have;
